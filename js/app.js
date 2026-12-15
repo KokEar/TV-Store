@@ -87,6 +87,7 @@ function renderChips(){
   $("#chips").innerHTML = bs.map(b => `<button class="chip ${b===brand?"on":""}" data-b="${esc(b)}">${esc(b)}</button>`).join("");
 }
 const TG_ICON = '<svg viewBox="0 0 24 24"><path d="M21.5 4.2 2.9 11.4c-1.3.5-1.2 1.2-.2 1.5l4.8 1.5 1.8 5.6c.2.6.1.8.7.8.5 0 .7-.2 1-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.8c.3-1.2-.5-1.8-1.4-1.3zM8.3 13.6l9.4-5.9c.4-.3.8-.1.5.2l-7.8 7-.3 3.3z"/></svg>';
+const CART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.4a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 7H6"/><path d="M13 8.5v5M10.5 11h5"/></svg>';
 function tgLink(p){
   const msg = `សួស្តី ខ្ញុំចាប់អារម្មណ៍ ${p.brand} ${p.model} (${money(p.price)})`;
   return (typeof TELEGRAM_USER === "string" && TELEGRAM_USER)
@@ -108,9 +109,9 @@ function renderProducts(){
         <h3>${esc(p.model)}</h3>
         <div class="tags">${tags(p)}</div>
         <div class="foot"><span class="price">${money(p.price)}</span>
-        <div class="btns"><a class="tg" href="${tgLink(p)}" target="_blank" rel="noopener" aria-label="Chat on Telegram" title="Chat on Telegram">${TG_ICON}<span>Chat on Telegram</span></a>
-        ${n ? `<div class="qty"><button data-dec="${p.id}">−</button><b>${n}</b><button data-add="${p.id}">+</button></div>`
-            : `<button class="add" data-add="${p.id}">Add</button>`}</div></div>
+        <div class="btns"><a class="tg" href="${tgLink(p)}" target="_blank" rel="noopener" aria-label="Chat on Telegram" title="Chat on Telegram">${TG_ICON}<span>Chat on Telegram</span></a></div></div>
+        ${n ? `<div class="qty corner"><button data-dec="${p.id}">−</button><b>${n}</b><button data-add="${p.id}">+</button></div>`
+            : `<button class="add corner" data-add="${p.id}" aria-label="Add to cart" title="Add to cart">${CART_ICON}</button>`}
       </div>
     </div>`; }).join("") || `<p class="empty">No TVs found</p>`;
 }
