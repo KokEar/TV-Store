@@ -155,3 +155,24 @@ input:focus,select:focus{border-color:var(--acc)}
   :root{--w:1200px}
   #products{grid-template-columns:repeat(3,1fr)}
 }
+
+/* cart: items on the left, sticky order summary on the right */
+@media(min-width:768px){
+  #view-cart.active{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+  #view-cart .summary{position:sticky;top:84px;margin-top:0}
+}
+@media(min-width:1100px){
+  #view-cart.active{grid-template-columns:minmax(0,1fr) 360px}
+}
+@media(min-width:768px){
+  #view-cart.active:has(#cart-summary[hidden]){grid-template-columns:1fr}
+}
+
+/* very small phones (≤380px): Telegram button collapses to icon only */
+@media(max-width:380px){
+  .item .foot{gap:8px}
+  .item .tg{width:36px;padding:0;justify-content:center}
+  .item .tg span{display:none}
+  .item .pic{width:88px;height:88px}
+  .item .tv{transform:scale(.85)}
+}
