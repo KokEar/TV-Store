@@ -14,20 +14,37 @@ const PERMS = {
 PERMS.admin.push("viewOrders"); PERMS.manager.push("viewOrders");
 const GUEST = {name:"guest", role:"customer"};
 let session = load("tv_session", null) || GUEST;
+if (session.role !== "customer" && !session.token) session = GUEST;   // pre-database sessions carry no token
 const can = p => !!session && (PERMS[session.role] || []).includes(p);
 
 /* ---------- State ---------- */
-let users    = load("tv_users", [
-  {name:"admin",   pass:"admin123",   role:"admin"},
-  {name:"manager", pass:"manager123", role:"manager"},
-  {name:"cashier", pass:"cashier123", role:"cashier"}]);
-let products = load("tv_products", PRODUCTS);
-let sales    = load("tv_sales", []);
-let orders   = load("tv_orders", []);
-let cart     = load("tv_cart", {});
+let users = [], products = [], sales = [], orders = [], loading = true;
+let cart = load("tv_cart", {});
 let brand = "All", editId = null, current = "shop";
-const saveAll = () => { store("tv_users",users); store("tv_products",products); store("tv_sales",sales); store("tv_orders",orders); store("tv_cart",cart); };
-saveAll();
+const saveAll = () => store("tv_cart", cart);       // only the cart lives in the browser; everything else is in the shared database
+
+/* ---------- Server (Neon Postgres via /api/rpc) ---------- */
+async function api(action, body = {}, quiet = false){
+  let r, j = {};
+  try {
+    r = await fetch("/api/rpc", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({action, token:session.token, ...body})});
+    j = await r.json().catch(() => ({}));
+  } catch { if (!quiet) alert("Can't reach the server. Check your connection."); throw new Error("network"); }
+  if (!r.ok) {
+    if (r.status === 401 && session.token && action !== "login") { session = GUEST; localStorage.removeItem("tv_session"); if (!quiet) alert("Your session expired. Please log in again."); refresh(); }
+    else if (!quiet) alert(j.error || "Something went wrong");
+    throw new Error(j.error || "error");
+  }
+  return j;
+}
+async function refresh(){
+  try {
+    const s = await api("state", {}, true);
+    products = s.products; sales = s.sales || []; orders = s.orders || []; users = s.users || [];
+  } catch {}
+  loading = false; show(current);
+}
+const act = (action, body) => api(action, body).then(refresh, () => {});
 
 const byId = id => products.find(p => p.id == id);
 const cartIds = () => Object.keys(cart).filter(byId);
@@ -116,7 +133,7 @@ function renderProducts(){
         ${n ? `<div class="qty corner"><button data-dec="${p.id}">−</button><b>${n}</b><button data-add="${p.id}">+</button></div>`
             : `<button class="add corner" data-add="${p.id}" aria-label="Add to cart" title="Add to cart">${CART_ICON}</button>`}
       </div>
-    </div>`; }).join("") || `<p class="empty">No TVs found</p>`;
+    </div>`; }).join("") || `<p class="empty">${loading ? "Loading…" : "No TVs found"}</p>`;
 }
 const EMPTY = {
   cart:'<svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h10.2L20 7H6.2M9 20.5v.01M17 20.5v.01"/></svg>',
@@ -196,46 +213,48 @@ document.addEventListener("click", e => {
   }
   if (d.disc && can("manageProducts")) openDiscount(byId(d.disc));
   if (d.delp && can("manageProducts") && confirm("Delete this product?")) {
-    products = products.filter(p => p.id != d.delp); delete cart[d.delp]; saveAll(); render();
+    delete cart[d.delp]; saveAll(); act("deleteProduct", {id:+d.delp});
   }
   if (d.delu && can("manageUsers") && confirm(`Delete user ${d.delu}?`)) {
-    users = users.filter(u => u.name !== d.delu); saveAll(); render();
+    act("deleteUser", {name:d.delu});
   }
 });
 $("#search").addEventListener("input", renderProducts);
 $("#discount").addEventListener("input", renderCart);
 
-$("#login-form").addEventListener("submit", e => {
+$("#login-form").addEventListener("submit", async e => {
   e.preventDefault();
-  const u = users.find(x => x.name === $("#l-user").value.trim().toLowerCase() && x.pass === $("#l-pass").value);
-  if (!u) { $("#l-err").textContent = "Wrong username or password"; $("#l-err").hidden = false; return; }
-  session = {name:u.name, role:u.role}; store("tv_session", session);
-  $("#l-err").hidden = true; e.target.reset(); show("shop");
+  const form = e.target;
+  try {
+    const u = await api("login", {name:$("#l-user").value, pass:$("#l-pass").value}, true);
+    session = {name:u.name, role:u.role, token:u.token}; store("tv_session", session);
+    $("#l-err").hidden = true; form.reset(); await refresh(); show("shop"); offerMigration();
+  } catch { $("#l-err").textContent = "Wrong username or password"; $("#l-err").hidden = false; }
 });
 $("#logout").addEventListener("click", () => {
-  session = GUEST; localStorage.removeItem("tv_session"); cart = {}; saveAll(); show("shop");
+  session = GUEST; localStorage.removeItem("tv_session"); cart = {}; saveAll(); sales = []; orders = []; users = []; refresh();
 });
 
-$("#checkout").addEventListener("click", () => {
+$("#checkout").addEventListener("click", async () => {
   if (!cartIds().length) return alert("Cart is empty");
-  if (!can("sell")) {                                   // customer: place an order for staff to confirm
-    if (!can("buy")) return;
-    const name = $("#customer").value.trim(), phone = $("#phone").value.trim();
-    if (!name || !phone) return alert("Please enter your name and phone number");
-    orders.push({id:Date.now(), date:Date.now(), customer:name, phone, status:"pending",
-      lines:cartIds().map(id => ({brand:byId(id).brand, model:byId(id).model, qty:cart[id], price:eff(byId(id))})),
-      total:subtotal()});
-    cart = {}; $("#customer").value = ""; $("#phone").value = "";
-    saveAll(); render(); return alert("Order placed ✔ Our staff will contact you soon.");
-  }
-  const sub = subtotal(), disc = can("discount") ? Math.min(Math.max(+$("#discount").value||0,0), sub) : 0;
-  sales.push({date:Date.now(), seller:session.name, customer:$("#customer").value.trim(),
-    items:cartIds().reduce((a,id)=>a+cart[id],0), total:sub-disc});
-  cart = {}; $("#discount").value = 0; $("#customer").value = "";
-  saveAll(); render(); alert("Sale completed ✔");
+  const lines = cartIds().map(id => ({id:+id, qty:cart[id]}));
+  const btn = $("#checkout"); btn.disabled = true;
+  try {
+    if (!can("sell")) {                                   // customer: place an order for staff to confirm
+      if (!can("buy")) return;
+      const name = $("#customer").value.trim(), phone = $("#phone").value.trim();
+      if (!name || !phone) return alert("Please enter your name and phone number");
+      await api("addOrder", {name, phone, lines});
+      cart = {}; $("#customer").value = ""; $("#phone").value = "";
+      saveAll(); await refresh(); return alert("Order placed ✔ Our staff will contact you soon.");
+    }
+    await api("addSale", {lines, discount:$("#discount").value, customer:$("#customer").value.trim()});
+    cart = {}; $("#discount").value = 0; $("#customer").value = "";
+    saveAll(); await refresh(); alert("Sale completed ✔");
+  } catch {} finally { btn.disabled = false; }
 });
 $("#clear-sales").addEventListener("click", () => {
-  if (can("clearSales") && confirm("Clear all sales history?")) { sales = []; saveAll(); render(); }
+  if (can("clearSales") && confirm("Clear all sales history?")) act("clearSales");
 });
 
 function resetPForm(){ editId=null; $("#p-form").reset(); $("#p-save").textContent="Add product"; $("#p-cancel").hidden=true; }
@@ -243,16 +262,13 @@ $("#p-cancel").addEventListener("click", resetPForm);
 $("#p-form").addEventListener("submit", e => {
   e.preventDefault(); if (!can("manageProducts")) return;
   const data = {brand:$("#p-brand").value.trim(), model:$("#p-model").value.trim(), size:+$("#p-size").value, price:+$("#p-price").value};
-  if (editId) Object.assign(byId(editId), data);
-  else products.push({id: Math.max(0,...products.map(p=>p.id))+1, ...data});
-  saveAll(); resetPForm(); render();
+  act(editId ? "updateProduct" : "addProduct", {...data, id:editId}); resetPForm();
 });
 $("#u-form").addEventListener("submit", e => {
   e.preventDefault(); if (!can("manageUsers")) return;
   const name = $("#u-name").value.trim().toLowerCase();
-  if (users.some(u => u.name === name)) return alert("Username already exists");
-  users.push({name, pass:$("#u-pass").value, role:$("#u-role").value});
-  saveAll(); e.target.reset(); render();
+  const form = e.target;
+  api("addUser", {name, pass:$("#u-pass").value, role:$("#u-role").value}).then(() => { form.reset(); refresh(); }, () => {});
 });
 
 
@@ -272,16 +288,12 @@ function renderOrders(){
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || !can("viewOrders")) return;
-  if (b.dataset.confirm) {
-    const o = orders.find(x => x.id == b.dataset.confirm); if (!o) return;
-    sales.push({date:Date.now(), seller:session.name, customer:`${o.customer} (${o.phone})`,
-      items:o.lines.reduce((a,l)=>a+l.qty,0), total:o.total});
-    orders = orders.filter(x => x !== o); saveAll(); render();
-  }
-  if (b.dataset.cancel && confirm("Cancel this order?")) { orders = orders.filter(x => x.id != b.dataset.cancel); saveAll(); render(); }
+  if (b.dataset.confirm) act("confirmOrder", {id:+b.dataset.confirm});
+  if (b.dataset.cancel && confirm("Cancel this order?")) act("cancelOrder", {id:+b.dataset.cancel});
 });
 
 show("shop");
+refresh();
 
 /* ---------- Discount dialog ---------- */
 let discP = null, dType = "%";
@@ -315,6 +327,16 @@ $("#disc-type").addEventListener("click", e => { const b = e.target.closest("but
 $("#disc-chips").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { dIn.value = b.dataset.val; discPreview(); } });
 dIn.addEventListener("input", discPreview);
 $("#disc-cancel").addEventListener("click", () => dlg.close());
-$("#disc-remove").addEventListener("click", () => { discP.discount = 0; delete discP.dtype; saveAll(); render(); dlg.close(); });
-$("#disc-form").addEventListener("submit", () => { discP.discount = clampVal(dIn.value); discP.dtype = dType; saveAll(); render(); });
+$("#disc-remove").addEventListener("click", () => { act("setDiscount", {id:discP.id, discount:0}); dlg.close(); });
+$("#disc-form").addEventListener("submit", () => { act("setDiscount", {id:discP.id, discount:clampVal(dIn.value), dtype:dType}); });
 dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+
+/* ---------- One-time import of this browser's old local data (admin only) ---------- */
+function offerMigration(){
+  if (session.role !== "admin" || localStorage.getItem("tv_migrated")) return;
+  const lp = load("tv_products", null);
+  if (!lp || !lp.length) return;
+  if (!confirm("This browser has product and sales data from before the shared database.\n\nUpload it now so every account sees it? (Replaces the default product list.)")) return;
+  api("migrate", {products:lp, sales:load("tv_sales", []), orders:load("tv_orders", [])})
+    .then(() => { localStorage.setItem("tv_migrated", "1"); alert("Uploaded ✔"); refresh(); }, () => {});
+}

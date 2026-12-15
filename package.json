@@ -1,0 +1,7 @@
+{
+  "name": "smart-tv-store",
+  "private": true,
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0"
+  }
+}
