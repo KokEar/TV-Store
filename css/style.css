@@ -176,3 +176,34 @@ input:focus,select:focus{border-color:var(--acc)}
   .item .pic{width:88px;height:88px}
   .item .tv{transform:scale(.85)}
 }
+
+.was{color:var(--mut);font-weight:500;font-size:.8rem;margin-left:4px}
+.off{display:inline-block;background:#f04e231a;color:var(--acc);font-weight:700;font-size:.72rem;padding:1px 6px;border-radius:6px}
+
+/* discount dialog */
+.dlg{border:0;border-radius:18px;padding:0;width:min(92vw,380px);box-shadow:0 24px 60px #0004;color:var(--ink);margin:auto}
+.dlg::backdrop{background:#18181b88;backdrop-filter:blur(3px)}
+.dlg form{padding:22px 20px 18px;display:flex;flex-direction:column;gap:14px}
+.dlg h2{font-size:1.15rem}
+.dsub{color:var(--mut);font-size:.88rem;margin-top:-10px}
+.dchips{display:flex;flex-wrap:wrap;gap:8px}
+.dchips button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font:inherit;font-size:.85rem;font-weight:600;color:var(--ink)}
+.dchips button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.dfield{display:flex;flex-direction:column;gap:6px;font-size:.82rem;font-weight:600;color:var(--mut)}
+.dinput{position:relative}
+.dinput input{width:100%;margin:0;padding-right:34px;font-size:1.1rem;font-weight:700}
+.dinput i{position:absolute;right:14px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--mut);font-weight:700}
+.dprev{display:flex;justify-content:space-between;align-items:center;background:var(--bg);border-radius:12px;padding:12px 14px;font-size:.88rem;color:var(--mut)}
+.dprev b{font-size:1.3rem;color:var(--acc)}
+.dprev s{color:var(--mut);font-size:.85rem;margin-right:4px}
+.dacts{display:flex;gap:8px;margin-top:2px}
+.dbtn{flex:1;border:0;border-radius:10px;padding:12px;background:var(--bg);font:inherit;font-weight:700;color:var(--ink)}
+.dbtn.primary{background:var(--acc);color:#fff;flex:1.4}
+.dbtn.primary:active{background:var(--accd)}
+.dbtn.ghost{background:#fee2e2;color:#b91c1c}
+.dbtn[hidden]{display:none}
+.dtype{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:10px;padding:3px}
+.dtype button{border:0;background:none;border-radius:8px;padding:9px;font:inherit;font-size:.85rem;font-weight:700;color:var(--mut)}
+.dtype button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px #0002}
+.acts button[data-disc]{background:#dcfce7;color:#15803d}
+.acts button[data-disc]:active{background:#bbf7d0}

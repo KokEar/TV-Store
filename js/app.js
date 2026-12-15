@@ -1,6 +1,6 @@
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const money = n => "$" + Number(n).toLocaleString(undefined,{maximumFractionDigits:2});
+const money = n => "$" + Number(n).toLocaleString(undefined,{minimumFractionDigits:Number.isInteger(+n)?0:2,maximumFractionDigits:2});
 const load = (k,d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const store = (k,v) => localStorage.setItem(k, JSON.stringify(v));
 
@@ -31,7 +31,10 @@ saveAll();
 
 const byId = id => products.find(p => p.id == id);
 const cartIds = () => Object.keys(cart).filter(byId);
-const subtotal = () => cartIds().reduce((s,id) => s + byId(id).price * cart[id], 0);
+// effective price after the product's discount: p.discount is a percent (0-100) or, when p.dtype==="$", a dollar amount
+const eff = p => Math.round((p.dtype==="$" ? Math.max(0, p.price - (p.discount||0)) : p.price * (1 - (p.discount||0)/100)) * 100) / 100;
+const discLabel = p => p.dtype==="$" ? `-${money(p.discount)}` : `-${p.discount}%`;
+const subtotal = () => cartIds().reduce((s,id) => s + eff(byId(id)) * cart[id], 0);
 
 /* ---------- Tabs ---------- */
 const ICON = {
@@ -89,7 +92,7 @@ function renderChips(){
 const TG_ICON = '<svg viewBox="0 0 24 24"><path d="M21.5 4.2 2.9 11.4c-1.3.5-1.2 1.2-.2 1.5l4.8 1.5 1.8 5.6c.2.6.1.8.7.8.5 0 .7-.2 1-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.8c.3-1.2-.5-1.8-1.4-1.3zM8.3 13.6l9.4-5.9c.4-.3.8-.1.5.2l-7.8 7-.3 3.3z"/></svg>';
 const CART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.4a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 7H6"/><path d="M13 8.5v5M10.5 11h5"/></svg>';
 function tgLink(p){
-  const msg = `សួស្តី ខ្ញុំចាប់អារម្មណ៍ ${p.brand} ${p.model} (${money(p.price)})`;
+  const msg = `សួស្តី ខ្ញុំចាប់អារម្មណ៍ ${p.brand} ${p.model} (${money(eff(p))})`;
   return (typeof TELEGRAM_USER === "string" && TELEGRAM_USER)
     ? `https://t.me/${encodeURIComponent(TELEGRAM_USER)}?text=${encodeURIComponent(msg)}`
     : `https://t.me/share/url?url=${encodeURIComponent(location.href)}&text=${encodeURIComponent(msg)}`;
@@ -108,7 +111,7 @@ function renderProducts(){
         <small class="brand">${esc(p.brand)}</small>
         <h3>${esc(p.model)}</h3>
         <div class="tags">${tags(p)}</div>
-        <div class="foot"><span class="price">${money(p.price)}</span>
+        <div class="foot"><span class="price">${money(eff(p))}${p.discount ? ` <s class="was">${money(p.price)}</s>` : ""}</span>
         <div class="btns"><a class="tg" href="${tgLink(p)}" target="_blank" rel="noopener" aria-label="Chat on Telegram" title="Chat on Telegram">${TG_ICON}<span>Chat on Telegram</span></a></div></div>
         ${n ? `<div class="qty corner"><button data-dec="${p.id}">−</button><b>${n}</b><button data-add="${p.id}">+</button></div>`
             : `<button class="add corner" data-add="${p.id}" aria-label="Add to cart" title="Add to cart">${CART_ICON}</button>`}
@@ -127,7 +130,7 @@ function renderCart(){
         <small class="brand">${esc(p.brand)}</small>
         <h3>${esc(p.model)}</h3>
         <div class="foot"><div class="qty"><button data-dec="${id}">−</button><b>${n}</b><button data-add="${id}">+</button></div>
-        <span class="price">${money(p.price*n)}</span></div>
+        <span class="price">${money(eff(p)*n)}</span></div>
       </div>
       <button class="rm" data-rm="${id}" aria-label="Remove">✕</button>
     </div>`; }).join("") || `<div class="emptybox">${EMPTY.cart}<h3>Your cart is empty</h3><p>Add a TV from the shop to start a sale.</p><button class="btn primary" data-view="shop">Browse TVs</button></div>`;
@@ -167,8 +170,8 @@ function renderSales(){
 }
 function renderManageProducts(){
   $("#p-list").innerHTML = products.map(p => `
-    <div class="row"><div><b>${esc(p.brand)}</b> <small>${p.size}"</small><br><small>${esc(p.model)}</small><br>${money(p.price)}</div>
-    <div class="acts"><button data-edit="${p.id}">Edit</button><button class="del" data-delp="${p.id}">Delete</button></div></div>`).join("")
+    <div class="row"><div><b>${esc(p.brand)}</b> <small>${p.size}"</small><br><small>${esc(p.model)}</small><br>${p.discount ? `<s class="was">${money(p.price)}</s> <b>${money(eff(p))}</b> <span class="off">${discLabel(p)}</span>` : money(p.price)}</div>
+    <div class="acts"><button data-disc="${p.id}">Discount</button><button data-edit="${p.id}">Edit</button><button class="del" data-delp="${p.id}">Delete</button></div></div>`).join("")
     || `<p class="empty">No products</p>`;
 }
 function renderUsers(){
@@ -191,6 +194,7 @@ document.addEventListener("click", e => {
     $("#p-brand").value=p.brand; $("#p-model").value=p.model; $("#p-size").value=p.size; $("#p-price").value=p.price;
     $("#p-save").textContent="Save changes"; $("#p-cancel").hidden=false; scrollTo(0,0);
   }
+  if (d.disc && can("manageProducts")) openDiscount(byId(d.disc));
   if (d.delp && can("manageProducts") && confirm("Delete this product?")) {
     products = products.filter(p => p.id != d.delp); delete cart[d.delp]; saveAll(); render();
   }
@@ -219,7 +223,7 @@ $("#checkout").addEventListener("click", () => {
     const name = $("#customer").value.trim(), phone = $("#phone").value.trim();
     if (!name || !phone) return alert("Please enter your name and phone number");
     orders.push({id:Date.now(), date:Date.now(), customer:name, phone, status:"pending",
-      lines:cartIds().map(id => ({brand:byId(id).brand, model:byId(id).model, qty:cart[id], price:byId(id).price})),
+      lines:cartIds().map(id => ({brand:byId(id).brand, model:byId(id).model, qty:cart[id], price:eff(byId(id))})),
       total:subtotal()});
     cart = {}; $("#customer").value = ""; $("#phone").value = "";
     saveAll(); render(); return alert("Order placed ✔ Our staff will contact you soon.");
@@ -278,3 +282,39 @@ document.addEventListener("click", e => {
 });
 
 show("shop");
+
+/* ---------- Discount dialog ---------- */
+let discP = null, dType = "%";
+const dlg = $("#disc-dlg"), dIn = $("#disc-input");
+const PRESETS = {"%":[5,10,15,20,25,30], "$":[10,20,50,100,200]};
+const clampVal = v => { v = Math.max(0, +v || 0); return dType==="%" ? Math.min(100, v) : Math.min(discP.price, v); };
+function discPreview(){
+  const v = clampVal(dIn.value);
+  $("#disc-old").textContent = v ? money(discP.price) : "";
+  $("#disc-new").textContent = money(eff({price:discP.price, discount:v, dtype:dType}));
+  [...$("#disc-chips").children].forEach(c => c.classList.toggle("on", +c.dataset.val === v));
+}
+function setDType(t){
+  dType = t;
+  [...$("#disc-type").children].forEach(b => b.classList.toggle("on", b.dataset.t === t));
+  $("#disc-unit").textContent = t;
+  $("#disc-label").textContent = t==="%" ? "Discount (%)" : "Discount amount ($)";
+  dIn.max = t==="%" ? 100 : discP.price;
+  $("#disc-chips").innerHTML = PRESETS[t].map(n => `<button type="button" data-val="${n}">${t==="$" ? "$"+n : n+"%"}</button>`).join("");
+  discPreview();
+}
+function openDiscount(p){
+  discP = p;
+  $("#disc-name").textContent = `${p.brand} ${p.model} · ${money(p.price)}`;
+  dIn.value = p.discount || "";
+  $("#disc-remove").hidden = !p.discount;
+  setDType(p.dtype==="$" ? "$" : "%");
+  dlg.showModal(); dIn.focus(); dIn.select();
+}
+$("#disc-type").addEventListener("click", e => { const b = e.target.closest("button"); if (b && b.dataset.t !== dType) { dIn.value = ""; setDType(b.dataset.t); } });
+$("#disc-chips").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { dIn.value = b.dataset.val; discPreview(); } });
+dIn.addEventListener("input", discPreview);
+$("#disc-cancel").addEventListener("click", () => dlg.close());
+$("#disc-remove").addEventListener("click", () => { discP.discount = 0; delete discP.dtype; saveAll(); render(); dlg.close(); });
+$("#disc-form").addEventListener("submit", () => { discP.discount = clampVal(dIn.value); discP.dtype = dType; saveAll(); render(); });
+dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });

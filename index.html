@@ -98,6 +98,23 @@
 
 <nav class="tabbar" id="tabbar" hidden></nav>
 
+
+<dialog id="disc-dlg" class="dlg">
+  <form method="dialog" id="disc-form">
+    <h2>Set discount</h2>
+    <p class="dsub" id="disc-name"></p>
+    <div class="dtype" id="disc-type"><button type="button" data-t="%">Percent %</button><button type="button" data-t="$">Amount $</button></div>
+    <div class="dchips" id="disc-chips"></div>
+    <label class="dfield"><span id="disc-label">Discount (%)</span>
+      <div class="dinput"><input id="disc-input" type="number" min="0" step="any" inputmode="decimal"><i id="disc-unit">%</i></div></label>
+    <div class="dprev"><span>New price</span><div><s id="disc-old"></s> <b id="disc-new"></b></div></div>
+    <div class="dacts">
+      <button type="button" class="dbtn ghost" id="disc-remove">Remove</button>
+      <button type="button" class="dbtn" id="disc-cancel">Cancel</button>
+      <button type="submit" class="dbtn primary">Apply</button>
+    </div>
+  </form>
+</dialog>
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 </body>
