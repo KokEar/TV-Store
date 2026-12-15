@@ -137,3 +137,9 @@ input:focus,select:focus{border-color:var(--acc)}
 .tg{height:36px;padding:0 10px;gap:6px;border-radius:8px;display:inline-flex;align-items:center;font-size:.8rem;font-weight:600;white-space:nowrap;background:#229ed91a;color:#229ed9;text-decoration:none}
 .tg svg{width:20px;height:20px;fill:currentColor}
 .tg:active{background:#229ed933}
+
+/* product card: price on its own row, then buttons with breathing room */
+.item .foot{flex-wrap:wrap;gap:10px 12px}
+.item .price{flex:1 0 100%}
+.item .btns{flex:1;min-width:0;gap:10px}
+.item .btns .tg{flex:1;justify-content:center}
