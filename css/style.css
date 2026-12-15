@@ -1,8 +1,8 @@
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-:root{--bg:#f4f4f5;--ink:#18181b;--mut:#71717a;--line:#e4e4e7;--acc:#f04e23;--accd:#d63f17;--bar:60px}
+:root{--bg:#f4f4f5;--ink:#18181b;--mut:#71717a;--line:#e4e4e7;--acc:#f04e23;--accd:#d63f17;--bar:60px;--w:480px}
 html{background:#e9e9ec}
 body{font:16px/1.4 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);
-  max-width:480px;margin:0 auto;min-height:100dvh;padding-bottom:calc(var(--bar) + 16px + env(safe-area-inset-bottom));
+  max-width:var(--w);margin:0 auto;min-height:100dvh;padding-bottom:calc(var(--bar) + 16px + env(safe-area-inset-bottom));
   -webkit-font-smoothing:antialiased}
 @media(min-width:520px){body{border-left:1px solid var(--line);border-right:1px solid var(--line)}}
 
@@ -80,7 +80,7 @@ input:focus,select:focus{border-color:var(--acc)}
 .acts button.del{background:#fee2e2;color:#b91c1c}
 
 /* flat tab bar */
-.tabbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;height:calc(var(--bar) + env(safe-area-inset-bottom));
+.tabbar{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:var(--w);height:calc(var(--bar) + env(safe-area-inset-bottom));
   padding-bottom:env(safe-area-inset-bottom);background:#fff;border-top:1px solid var(--line);display:flex;z-index:10}
 .tabbar[hidden]{display:none}
 .tabbar button{flex:1;min-width:0;border:0;background:none;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#a1a1aa}
@@ -143,3 +143,15 @@ input:focus,select:focus{border-color:var(--acc)}
 .tg{height:36px;padding:0 10px;gap:6px;border-radius:8px;display:inline-flex;align-items:center;font-size:.8rem;font-weight:600;white-space:nowrap;background:#229ed91a;color:#229ed9;text-decoration:none}
 .tg svg{width:20px;height:20px;fill:currentColor}
 .tg:active{background:#229ed933}
+
+/* tablet / desktop: widen the shell and lay products out in a grid */
+@media(min-width:768px){
+  :root{--w:900px}
+  #products{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+  #products .item{margin-bottom:0}
+  #products .empty{grid-column:1/-1}
+}
+@media(min-width:1100px){
+  :root{--w:1200px}
+  #products{grid-template-columns:repeat(3,1fr)}
+}
