@@ -41,11 +41,26 @@ function verify(token){
   try { const p = JSON.parse(Buffer.from(b, "base64url").toString()); return p.e > Date.now() && ROLES.includes(p.r) ? {name:p.n, role:p.r} : null; } catch { return null; }
 }
 
+function khmerDesc(p){
+  const m = p.model, f = [];
+  if (/smart|google tv/i.test(m)) f.push("ស្មាតធីវី ភ្ជាប់អ៊ីនធឺណិត មើល YouTube និង Netflix បាន");
+  if (/google tv/i.test(m)) f.push("ប្រើប្រព័ន្ធ Google TV");
+  if (/4k/i.test(m)) f.push("គុណភាពរូបភាព 4K Ultra HD ច្បាស់ល្អិត");
+  else if (/uhd/i.test(m)) f.push("គុណភាពរូបភាព UHD ច្បាស់");
+  if (/qled/i.test(m)) f.push("បច្ចេកវិទ្យា QLED ពណ៌រស់រវើក");
+  if (/oled/i.test(m)) f.push("បច្ចេកវិទ្យា OLED ពណ៌ខ្មៅជ្រៅ");
+  return `ទូរទស្សន៍ ${p.brand} ទំហំ ${p.size} អ៊ីញ${f.length ? " · " + f.join(" · ") : ""}។ សមស្របសម្រាប់ការមើលកម្សាន្តក្នុងគ្រួសារ។`;
+}
+
 /* ---- schema ---- */
 let ready;
 function ensure(){
   return ready ||= (async () => {
     await sql`create table if not exists products (id serial primary key, brand text not null, model text not null, size int not null, price numeric not null, discount numeric not null default 0, dtype text)`;
+    await sql`alter table products add column if not exists description text`;
+    // one-time backfill: products that have never had a description (NULL) get a Khmer one; later edits/blank values are left alone
+    for (const p of await sql`select id, brand, model, size from products where description is null`)
+      await sql`update products set description = ${khmerDesc(p)} where id = ${p.id} and description is null`;
     await sql`create table if not exists users (name text primary key, pass_hash text not null, role text not null)`;
     await sql`create table if not exists sales (id serial primary key, date bigint not null, seller text, customer text, items int not null, total numeric not null)`;
     await sql`create table if not exists orders (id bigint primary key, date bigint not null, customer text not null, phone text not null, status text not null default 'pending', lines jsonb not null, total numeric not null)`;
@@ -69,8 +84,8 @@ const str = (v, max, what) => { v = String(v ?? "").trim(); if (!v || v.length >
 const need = (user, perm) => { if (!user) fail(401, "Please log in"); if (!(PERMS[user.role] || []).includes(perm)) fail(403, "Not allowed"); };
 
 async function allProducts(){
-  const rows = await sql`select id, brand, model, size, price::float8 as price, discount::float8 as discount, dtype from products order by id`;
-  return rows.map(r => ({id:r.id, brand:r.brand, model:r.model, size:r.size, price:r.price, discount:r.discount, dtype:r.dtype}));
+  const rows = await sql`select id, brand, model, size, price::float8 as price, discount::float8 as discount, dtype, description from products order by id`;
+  return rows.map(r => ({id:r.id, brand:r.brand, model:r.model, size:r.size, price:r.price, discount:r.discount, dtype:r.dtype, description:r.description || ""}));
 }
 async function priceLines(lines){
   if (!Array.isArray(lines) || !lines.length || lines.length > 100) fail(400, "Cart is empty");
@@ -125,12 +140,12 @@ const actions = {
 
   async addProduct(b, user){
     need(user, "manageProducts");
-    await sql`insert into products (brand, model, size, price) values (${str(b.brand,60,"brand")}, ${str(b.model,120,"model")}, ${Math.round(num(b.size,1,500))}, ${num(b.price,0,1e7)})`;
+    await sql`insert into products (brand, model, size, price, description) values (${str(b.brand,60,"brand")}, ${str(b.model,120,"model")}, ${Math.round(num(b.size,1,500))}, ${num(b.price,0,1e7)}, ${String(b.description ?? "").trim().slice(0,1000)})`;
     return {ok:true};
   },
   async updateProduct(b, user){
     need(user, "manageProducts");
-    await sql`update products set brand=${str(b.brand,60,"brand")}, model=${str(b.model,120,"model")}, size=${Math.round(num(b.size,1,500))}, price=${num(b.price,0,1e7)} where id=${+b.id}`;
+    await sql`update products set brand=${str(b.brand,60,"brand")}, model=${str(b.model,120,"model")}, size=${Math.round(num(b.size,1,500))}, price=${num(b.price,0,1e7)}, description=${String(b.description ?? "").trim().slice(0,1000)} where id=${+b.id}`;
     return {ok:true};
   },
   async setDiscount({id, discount, dtype}, user){

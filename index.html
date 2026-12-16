@@ -14,28 +14,29 @@
     <div id="avatar" class="avatar" hidden></div>
     <div><h1 id="title">TV Store</h1><small id="who">Welcome</small></div>
   </div>
-  <button id="login-btn" class="loginbtn" aria-label="Staff login" title="Staff login" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></button>
-  <button id="logout" class="logout" hidden aria-label="Logout"><svg viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></svg></button>
+  <div class="tb-right"><button id="lang-btn" class="langbtn" type="button" data-i18n-aria="lang"></button>
+  <button id="login-btn" class="loginbtn" data-i18n-aria="staff_login" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></button>
+  <button id="logout" class="logout" hidden data-i18n-aria="logout"><svg viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></svg></button></div>
 </header>
 
 <main>
   <!-- Login -->
   <section id="view-login" class="view">
     <form id="login-form" class="summary">
-      <h2>Staff sign in</h2>
-      <input id="l-user" placeholder="Username" autocapitalize="none" autocomplete="username" required>
-      <input id="l-pass" type="password" placeholder="Password" autocomplete="current-password" required>
+      <h2 data-i18n="staff_signin"></h2>
+      <input id="l-user" data-i18n-ph="username" autocapitalize="none" autocomplete="username" required>
+      <input id="l-pass" type="password" data-i18n-ph="password" autocomplete="current-password" required>
       <p id="l-err" class="err" hidden></p>
-      <button class="btn primary">Login</button>
-      <button type="button" id="back-shop" class="btn ghost">← Back to shop</button>
-      <p class="hint">Demo: <b>admin</b>/admin123 · <b>manager</b>/manager123 · <b>cashier</b>/cashier123</p>
+      <button class="btn primary" data-i18n="login"></button>
+      <button type="button" id="back-shop" class="btn ghost" data-i18n="back_shop"></button>
+      <p class="hint"><span data-i18n="demo"></span> <b>admin</b>/admin123 · <b>manager</b>/manager123 · <b>cashier</b>/cashier123</p>
     </form>
   </section>
 
   <!-- Shop -->
   <section id="view-shop" class="view">
     <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="search" type="search" placeholder="Search brand or model"></label>
+      <input id="search" type="search" data-i18n-ph="search"></label>
     <div id="chips" class="chips"></div>
     <div id="products" class="grid"></div>
   </section>
@@ -44,42 +45,43 @@
   <section id="view-cart" class="view">
     <div id="cart-items"></div>
     <div class="summary" id="cart-summary">
-      <h2>Order summary</h2>
-      <div class="line"><span>Subtotal</span><b id="subtotal">$0</b></div>
-      <label class="line" id="discount-wrap"><span>Discount ($)</span><input id="discount" type="number" min="0" value="0" inputmode="decimal"></label>
-      <div class="line total"><span>Total</span><b id="total">$0</b></div>
-      <input id="customer" placeholder="Customer name / phone (optional)">
-      <input id="phone" type="tel" placeholder="Phone number" hidden>
-      <button id="checkout" class="btn primary">Complete Sale</button>
+      <h2 data-i18n="order_summary"></h2>
+      <div class="line"><span data-i18n="subtotal"></span><b id="subtotal">$0</b></div>
+      <label class="line" id="discount-wrap"><span data-i18n="discount_usd"></span><input id="discount" type="number" min="0" value="0" inputmode="decimal"></label>
+      <div class="line total"><span data-i18n="total"></span><b id="total">$0</b></div>
+      <input id="customer" data-i18n-ph="cust_opt">
+      <input id="phone" type="tel" data-i18n-ph="phone" hidden>
+      <button id="checkout" class="btn primary"></button>
     </div>
   </section>
 
   <!-- Sales -->
   <section id="view-sales" class="view">
     <div class="stats">
-      <div class="stat big"><span id="rev-label">Total revenue</span><b id="revenue">$0</b></div>
-      <div class="stat"><span>Orders</span><b id="orders">0</b></div>
-      <div class="stat"><span>Avg. order</span><b id="avg">$0</b></div>
+      <div class="stat big"><span id="rev-label"></span><b id="revenue">$0</b></div>
+      <div class="stat"><span data-i18n="orders"></span><b id="orders">0</b></div>
+      <div class="stat"><span data-i18n="avg"></span><b id="avg">$0</b></div>
     </div>
     <div id="sales-list"></div>
-    <button id="clear-sales" class="btn ghost">Clear history</button>
+    <button id="clear-sales" class="btn ghost" data-i18n="clear_hist"></button>
   </section>
 
   <!-- Customer orders -->
   <section id="view-orders" class="view">
-    <p class="otitle"><b id="o-count">0</b> pending order(s)</p>
+    <p class="otitle"><b id="o-count">0</b> <span data-i18n="pending_orders"></span></p>
     <div id="o-list"></div>
   </section>
 
   <!-- Manage products -->
   <section id="view-products" class="view">
     <form id="p-form" class="summary">
-      <input id="p-brand" placeholder="Brand" required>
-      <input id="p-model" placeholder="Model" required>
-      <input id="p-size" type="number" min="1" placeholder='Size (inch)' required>
-      <input id="p-price" type="number" min="0" step="any" placeholder="Price ($)" required>
-      <button class="btn primary" id="p-save">Add product</button>
-      <button type="button" class="btn ghost" id="p-cancel" hidden>Cancel edit</button>
+      <input id="p-brand" data-i18n-ph="brand" required>
+      <input id="p-model" data-i18n-ph="model" required>
+      <input id="p-size" type="number" min="1" data-i18n-ph="size" required>
+      <input id="p-price" type="number" min="0" step="any" data-i18n-ph="price" required>
+      <textarea id="p-desc" rows="3" maxlength="1000" data-i18n-ph="desc"></textarea>
+      <button class="btn primary" id="p-save"></button>
+      <button type="button" class="btn ghost" id="p-cancel" data-i18n="cancel_edit" hidden></button>
     </form>
     <div id="p-list" style="margin-top:12px"></div>
   </section>
@@ -87,16 +89,16 @@
   <!-- Manage users -->
   <section id="view-users" class="view">
     <form id="u-form" class="summary">
-      <input id="u-name" placeholder="Username" autocapitalize="none" required>
-      <input id="u-pass" type="text" placeholder="Password" required>
-      <select id="u-role"><option>cashier</option><option>manager</option><option>admin</option></select>
-      <button class="btn primary">Add user</button>
+      <input id="u-name" data-i18n-ph="username" autocapitalize="none" required>
+      <input id="u-pass" type="text" data-i18n-ph="password" required>
+      <select id="u-role"><option value="cashier">cashier</option><option value="manager">manager</option><option value="admin">admin</option></select>
+      <button class="btn primary" data-i18n="add_user"></button>
     </form>
     <div id="u-list" style="margin-top:12px"></div>
     <div class="summary" style="margin-top:12px">
-      <b>Sync this device</b>
-      <p style="margin:6px 0;color:#667">Products, discounts and sales saved only in this browser (from before the shared database) can be uploaded so every device and account sees them.</p>
-      <button type="button" class="btn ghost" id="upload-local">Upload this device's data</button>
+      <b data-i18n="sync"></b>
+      <p style="margin:6px 0;color:#667" data-i18n="sync_text"></p>
+      <button type="button" class="btn ghost" id="upload-local" data-i18n="upload_local"></button>
     </div>
   </section>
 </main>
@@ -106,17 +108,17 @@
 
 <dialog id="disc-dlg" class="dlg">
   <form method="dialog" id="disc-form">
-    <h2>Set discount</h2>
+    <h2 data-i18n="d.set"></h2>
     <p class="dsub" id="disc-name"></p>
-    <div class="dtype" id="disc-type"><button type="button" data-t="%">Percent %</button><button type="button" data-t="$">Amount $</button></div>
+    <div class="dtype" id="disc-type"><button type="button" data-t="%" data-i18n="d.pct"></button><button type="button" data-t="$" data-i18n="d.amt"></button></div>
     <div class="dchips" id="disc-chips"></div>
     <label class="dfield"><span id="disc-label">Discount (%)</span>
       <div class="dinput"><input id="disc-input" type="number" min="0" step="any" inputmode="decimal"><i id="disc-unit">%</i></div></label>
-    <div class="dprev"><span>New price</span><div><s id="disc-old"></s> <b id="disc-new"></b></div></div>
+    <div class="dprev"><span data-i18n="d.new"></span><div><s id="disc-old"></s> <b id="disc-new"></b></div></div>
     <div class="dacts">
-      <button type="button" class="dbtn ghost" id="disc-remove">Remove</button>
-      <button type="button" class="dbtn" id="disc-cancel">Cancel</button>
-      <button type="submit" class="dbtn primary">Apply</button>
+      <button type="button" class="dbtn ghost" id="disc-remove" data-i18n="remove"></button>
+      <button type="button" class="dbtn" id="disc-cancel" data-i18n="cancel"></button>
+      <button type="submit" class="dbtn primary" data-i18n="d.apply"></button>
     </div>
   </form>
 </dialog>
@@ -132,6 +134,7 @@
   </div>
 </dialog>
 <script src="js/data.js"></script>
+<script src="js/i18n.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

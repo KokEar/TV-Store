@@ -31,7 +31,7 @@ const MSG_ICONS = {
   danger:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/>',
 };
-function ask({title, text="", type="info", ok="OK", cancel=null}){
+function ask({title, text="", type="info", ok=t("ok"), cancel=null}){
   const d = $("#msg-dlg");
   if (d.open) d.close();
   $("#msg-icon").className = "micon " + type;
@@ -51,7 +51,7 @@ function ask({title, text="", type="info", ok="OK", cancel=null}){
   });
 }
 const notify  = (title, text, type="info") => ask({title, text, type});
-const confirmBox = (title, text, opts={}) => ask({title, text, type:"warn", ok:"Confirm", cancel:"Cancel", ...opts});
+const confirmBox = (title, text, opts={}) => ask({title, text, type:"warn", ok:t("confirm"), cancel:t("cancel"), ...opts});
 
 /* ---------- Server (Neon Postgres via /api/rpc) ---------- */
 async function api(action, body = {}, quiet = false){
@@ -59,10 +59,10 @@ async function api(action, body = {}, quiet = false){
   try {
     r = await fetch("/api/rpc", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({action, token:session.token, ...body})});
     j = await r.json().catch(() => ({}));
-  } catch { if (!quiet) notify("Connection problem","Can't reach the server. Check your connection.","error"); throw new Error("network"); }
+  } catch { if (!quiet) notify(t("conn_title"),t("conn_text"),"error"); throw new Error("network"); }
   if (!r.ok) {
-    if (r.status === 401 && session.token && action !== "login") { session = GUEST; localStorage.removeItem("tv_session"); if (!quiet) notify("Session expired","Please log in again.","warn"); refresh(); }
-    else if (!quiet) notify("Something went wrong", j.error || "Please try again.","error");
+    if (r.status === 401 && session.token && action !== "login") { session = GUEST; localStorage.removeItem("tv_session"); if (!quiet) notify(t("expired"),t("expired_text"),"warn"); refresh(); }
+    else if (!quiet) notify(t("wrong"), j.error || t("try_again"),"error");
     throw new Error(j.error || "error");
   }
   return j;
@@ -92,26 +92,26 @@ const ICON = {
   orders:'<path d="M9 4h6l1 2h3v15H5V6h3zM9 12h6M9 16h4"/>',
   users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .6 3.3 2.4 3.5 6"/>'};
 function tabs(){
-  const t = [{v:"shop",l:"Shop"},{v:"cart",l:"Cart",p:can("sell")?"sell":"buy"},
-    {v:"orders",l:"Orders",p:"viewOrders"},
-    {v:"sales",l:"Sales",p:can("viewSales")?"viewSales":"viewOwnSales"},
-    {v:"products",l:"Products",p:"manageProducts"},{v:"users",l:"Users",p:"manageUsers"}];
-  return t.filter(x => !x.p || can(x.p));
+  const list = [{v:"shop"},{v:"cart",p:can("sell")?"sell":"buy"},
+    {v:"orders",p:"viewOrders"},
+    {v:"sales",p:can("viewSales")?"viewSales":"viewOwnSales"},
+    {v:"products",p:"manageProducts"},{v:"users",p:"manageUsers"}];
+  return list.filter(x => !x.p || can(x.p));
 }
 function renderTabbar(){
   const bar = $("#tabbar");
   bar.hidden = current==="login";
-  bar.innerHTML = tabs().map(t =>
-    `<button data-view="${t.v}" class="${t.v===current?"active":""}"><svg viewBox="0 0 24 24">${ICON[t.v]}</svg><small>${t.l}</small>${t.v==="cart"?'<i id="badge" hidden>0</i>':""}</button>`).join("");
+  bar.innerHTML = tabs().map(tb =>
+    `<button data-view="${tb.v}" class="${tb.v===current?"active":""}"><svg viewBox="0 0 24 24">${ICON[tb.v]}</svg><small>${t("tab."+tb.v)}</small>${tb.v==="cart"?'<i id="badge" hidden>0</i>':""}</button>`).join("");
 }
 function show(v){
-  if (v !== "login" && !tabs().some(t => t.v === v)) v = "shop";   // permission guard
+  if (v !== "login" && !tabs().some(x => x.v === v)) v = "shop";   // permission guard
   current = v;
   document.querySelectorAll(".view").forEach(x => x.classList.remove("active"));
   $("#view-"+v).classList.add("active");
-  $("#title").textContent = {login:"Staff Login",shop:"TV Store",cart:"Your Cart",sales:"Sales History",products:"Manage Products",users:"Manage Users",orders:"Customer Orders"}[v];
+  $("#title").textContent = t("t."+v);
   const staff = session.role !== "customer";
-  $("#who").textContent = staff ? `${session.name} · ${session.role}` : "Welcome, browse & buy";
+  $("#who").textContent = staff ? `${session.name} · ${t("role."+session.role)}` : t("welcome");
   $("#avatar").hidden = !staff; if (staff) $("#avatar").textContent = session.name[0].toUpperCase();
   $("#logout").hidden = !staff;
   $("#login-btn").hidden = staff || v==="login";
@@ -139,7 +139,7 @@ function renderChips(){
 const TG_ICON = '<svg viewBox="0 0 24 24"><path d="M21.5 4.2 2.9 11.4c-1.3.5-1.2 1.2-.2 1.5l4.8 1.5 1.8 5.6c.2.6.1.8.7.8.5 0 .7-.2 1-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.8c.3-1.2-.5-1.8-1.4-1.3zM8.3 13.6l9.4-5.9c.4-.3.8-.1.5.2l-7.8 7-.3 3.3z"/></svg>';
 const CART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.4a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 7H6"/><path d="M13 8.5v5M10.5 11h5"/></svg>';
 function tgLink(p){
-  const msg = `សួស្តី ខ្ញុំចាប់អារម្មណ៍ ${p.brand} ${p.model} (${money(eff(p))})`;
+  const msg = t("tg_msg", {name:p.brand+" "+p.model, price:money(eff(p))});
   return (typeof TELEGRAM_USER === "string" && TELEGRAM_USER)
     ? `https://t.me/${encodeURIComponent(TELEGRAM_USER)}?text=${encodeURIComponent(msg)}`
     : `https://t.me/share/url?url=${encodeURIComponent(location.href)}&text=${encodeURIComponent(msg)}`;
@@ -157,13 +157,13 @@ function renderProducts(){
       <div class="info">
         <small class="brand">${esc(p.brand)}</small>
         <h3>${esc(p.model)}</h3>
-        <div class="tags">${tags(p)}</div>
+        <div class="tags">${tags(p)}</div>${p.description ? `<p class="desc">${esc(p.description)}</p>` : ""}
         <div class="foot"><span class="price">${money(eff(p))}${p.discount ? ` <s class="was">${money(p.price)}</s>` : ""}</span>
-        <div class="btns"><a class="tg" href="${tgLink(p)}" target="_blank" rel="noopener" aria-label="Chat on Telegram" title="Chat on Telegram">${TG_ICON}<span>Chat on Telegram</span></a></div></div>
+        <div class="btns"><a class="tg" href="${tgLink(p)}" target="_blank" rel="noopener" aria-label="${t("chat_tg")}" title="${t("chat_tg")}">${TG_ICON}<span>${t("chat_tg")}</span></a></div></div>
         ${n ? `<div class="qty corner"><button data-dec="${p.id}">−</button><b>${n}</b><button data-add="${p.id}">+</button></div>`
-            : `<button class="add corner" data-add="${p.id}" aria-label="Add to cart" title="Add to cart">${CART_ICON}</button>`}
+            : `<button class="add corner" data-add="${p.id}" aria-label="${t("add_cart")}" title="${t("add_cart")}">${CART_ICON}</button>`}
       </div>
-    </div>`; }).join("") || `<p class="empty">${loading ? "Loading…" : "No TVs found"}</p>`;
+    </div>`; }).join("") || `<p class="empty">${loading ? t("loading") : t("no_tvs")}</p>`;
 }
 const EMPTY = {
   cart:'<svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h10.2L20 7H6.2M9 20.5v.01M17 20.5v.01"/></svg>',
@@ -179,8 +179,8 @@ function renderCart(){
         <div class="foot"><div class="qty"><button data-dec="${id}">−</button><b>${n}</b><button data-add="${id}">+</button></div>
         <span class="price">${money(eff(p)*n)}</span></div>
       </div>
-      <button class="rm" data-rm="${id}" aria-label="Remove">✕</button>
-    </div>`; }).join("") || `<div class="emptybox">${EMPTY.cart}<h3>Your cart is empty</h3><p>Add a TV from the shop to start a sale.</p><button class="btn primary" data-view="shop">Browse TVs</button></div>`;
+      <button class="rm" data-rm="${id}" aria-label="${t("remove")}">✕</button>
+    </div>`; }).join("") || `<div class="emptybox">${EMPTY.cart}<h3>${t("cart_empty")}</h3><p>${t("cart_empty_sub")}</p><button class="btn primary" data-view="shop">${t("browse")}</button></div>`;
   $("#cart-summary").hidden = !ids.length;
   $("#discount-wrap").hidden = !can("discount");
   const sub = subtotal(), disc = can("discount") ? Math.min(Math.max(+$("#discount").value||0,0), sub) : 0;
@@ -188,49 +188,50 @@ function renderCart(){
   $("#total").textContent = money(sub - disc);
   const buy = !can("sell");
   $("#phone").hidden = !buy;
-  $("#customer").placeholder = buy ? "Your name" : "Customer name / phone (optional)";
-  $("#checkout").textContent = (buy ? "Buy now" : "Complete Sale") + ` · ${money(sub - disc)}`;
+  $("#customer").placeholder = buy ? t("your_name") : t("cust_opt");
+  $("#checkout").textContent = (buy ? t("buy_now") : t("complete_sale")) + ` · ${money(sub - disc)}`;
 }
 function mySales(){ return can("viewSales") ? sales : sales.filter(s => s.seller === session.name); }
-function dayLabel(t){
-  const d=new Date(t), n=new Date(), y=new Date(Date.now()-864e5);
-  if (d.toDateString()===n.toDateString()) return "Today";
-  if (d.toDateString()===y.toDateString()) return "Yesterday";
-  return d.toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"});
+function dayLabel(ts){
+  const d=new Date(ts), n=new Date(), y=new Date(Date.now()-864e5);
+  if (d.toDateString()===n.toDateString()) return t("today");
+  if (d.toDateString()===y.toDateString()) return t("yesterday");
+  return d.toLocaleDateString(lang==="km"?"km-KH":undefined,{weekday:"short",day:"numeric",month:"short"});
 }
 function renderSales(){
   const list = mySales(), sum = list.reduce((s,x)=>s+x.total,0);
-  $("#rev-label").textContent = can("viewSales") ? "Total revenue" : "My revenue";
+  $("#rev-label").textContent = can("viewSales") ? t("total_rev") : t("my_rev");
   $("#revenue").textContent = money(sum);
   $("#orders").textContent = list.length;
   $("#avg").textContent = money(list.length ? sum/list.length : 0);
   let last = "";
   $("#sales-list").innerHTML = list.slice().reverse().map(s => {
     const day = dayLabel(s.date), head = day!==last ? `<h4 class="day">${day}</h4>` : ""; last = day;
-    const who = s.customer || "Walk-in";
+    const who = s.customer || t("walkin");
     return head + `<div class="sale"><div class="sav">${esc(who[0].toUpperCase())}</div>
       <div class="sinfo"><b>${esc(who)}</b>
-        <small>${new Date(s.date).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})} · ${s.items} item${s.items>1?"s":""}${can("viewSales") ? " · "+esc(s.seller||"?") : ""}</small></div>
+        <small>${new Date(s.date).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})} · ${s.items} ${t(s.items>1?"items":"item")}${can("viewSales") ? " · "+esc(s.seller||"?") : ""}</small></div>
       <b class="amt">${money(s.total)}</b></div>`; }).join("")
-    || `<div class="emptybox">${EMPTY.sales}<h3>No sales yet</h3><p>Completed sales will show up here.</p></div>`;
+    || `<div class="emptybox">${EMPTY.sales}<h3>${t("no_sales")}</h3><p>${t("no_sales_sub")}</p></div>`;
   $("#clear-sales").hidden = !can("clearSales") || !list.length;
 }
 function renderManageProducts(){
+  $("#p-save").textContent = t(editId ? "save_changes" : "add_product");
   $("#p-list").innerHTML = products.map(p => `
-    <div class="row"><div><b>${esc(p.brand)}</b> <small>${p.size}"</small><br><small>${esc(p.model)}</small><br>${p.discount ? `<s class="was">${money(p.price)}</s> <b>${money(eff(p))}</b> <span class="off">${discLabel(p)}</span>` : money(p.price)}</div>
-    <div class="acts"><button data-disc="${p.id}">Discount</button><button data-edit="${p.id}">Edit</button><button class="del" data-delp="${p.id}">Delete</button></div></div>`).join("")
-    || `<p class="empty">No products</p>`;
+    <div class="row"><div><b>${esc(p.brand)}</b> <small>${p.size}"</small><br><small>${esc(p.model)}</small>${p.description ? `<p class="desc">${esc(p.description)}</p>` : "<br>"}${p.discount ? `<s class="was">${money(p.price)}</s> <b>${money(eff(p))}</b> <span class="off">${discLabel(p)}</span>` : money(p.price)}</div>
+    <div class="acts"><button data-disc="${p.id}">${t("discount")}</button><button data-edit="${p.id}">${t("edit")}</button><button class="del" data-delp="${p.id}">${t("delete")}</button></div></div>`).join("")
+    || `<p class="empty">${t("no_products")}</p>`;
 }
 function renderUsers(){
   $("#u-list").innerHTML = users.map(u => `
-    <div class="row"><div><b>${esc(u.name)}</b> <span class="role ${u.role}">${u.role}</span></div>
-    <div class="acts">${u.name===session.name ? "<small>you</small>" : `<button class="del" data-delu="${esc(u.name)}">Delete</button>`}</div></div>`).join("");
+    <div class="row"><div><b>${esc(u.name)}</b> <span class="role ${u.role}">${t("role."+u.role)}</span></div>
+    <div class="acts">${u.name===session.name ? `<small>${t("you")}</small>` : `<button class="del" data-delu="${esc(u.name)}">${t("delete")}</button>`}</div></div>`).join("");
 }
 
 /* ---------- Events ---------- */
 document.addEventListener("click", e => {
-  const t = e.target.closest("button"); if (!t) return;
-  const d = t.dataset;
+  const btn = e.target.closest("button"); if (!btn) return;
+  const d = btn.dataset;
   if (d.b) { brand = d.b; render(); }
   if (d.add && (can("sell")||can("buy"))) { cart[d.add] = (cart[d.add]||0)+1; saveAll(); render(); }
   if (d.dec) { if(--cart[d.dec] <= 0) delete cart[d.dec]; saveAll(); render(); }
@@ -238,18 +239,18 @@ document.addEventListener("click", e => {
   if (d.view) show(d.view);
   if (d.edit && can("manageProducts")) {
     const p = byId(d.edit); editId = p.id;
-    $("#p-brand").value=p.brand; $("#p-model").value=p.model; $("#p-size").value=p.size; $("#p-price").value=p.price;
-    $("#p-save").textContent="Save changes"; $("#p-cancel").hidden=false; scrollTo(0,0);
+    $("#p-brand").value=p.brand; $("#p-model").value=p.model; $("#p-size").value=p.size; $("#p-price").value=p.price; $("#p-desc").value=p.description||"";
+    $("#p-save").textContent=t("save_changes"); $("#p-cancel").hidden=false; scrollTo(0,0);
   }
   if (d.disc && can("manageProducts")) openDiscount(byId(d.disc));
   if (d.delp && can("manageProducts")) {
     const id = d.delp, p = byId(id);
-    confirmBox("Delete this product?", p ? `${p.brand} ${p.model} will be removed for everyone.` : "", {type:"danger", ok:"Delete"})
+    confirmBox(t("del_prod"), p ? t("del_prod_text",{name:p.brand+" "+p.model}) : "", {type:"danger", ok:t("delete")})
       .then(y => { if (y) { delete cart[id]; saveAll(); act("deleteProduct", {id:+id}); } });
   }
   if (d.delu && can("manageUsers")) {
     const n = d.delu;
-    confirmBox(`Delete user "${n}"?`, "They will no longer be able to log in.", {type:"danger", ok:"Delete"})
+    confirmBox(t("del_user",{name:n}), t("del_user_text"), {type:"danger", ok:t("delete")})
       .then(y => { if (y) act("deleteUser", {name:n}); });
   }
 });
@@ -263,39 +264,39 @@ $("#login-form").addEventListener("submit", async e => {
     const u = await api("login", {name:$("#l-user").value, pass:$("#l-pass").value}, true);
     session = {name:u.name, role:u.role, token:u.token}; store("tv_session", session);
     $("#l-err").hidden = true; form.reset(); await refresh(); show("shop"); offerMigration();
-  } catch { $("#l-err").textContent = "Wrong username or password"; $("#l-err").hidden = false; }
+  } catch { $("#l-err").textContent = t("wrong_login"); $("#l-err").hidden = false; }
 });
 $("#logout").addEventListener("click", () => {
   session = GUEST; localStorage.removeItem("tv_session"); cart = {}; saveAll(); sales = []; orders = []; users = []; refresh();
 });
 
 $("#checkout").addEventListener("click", async () => {
-  if (!cartIds().length) return notify("Cart is empty","Add a TV to the cart first.","warn");
+  if (!cartIds().length) return notify(t("cart_empty_t"),t("cart_empty_t_text"),"warn");
   const lines = cartIds().map(id => ({id:+id, qty:cart[id]}));
   const btn = $("#checkout"); btn.disabled = true;
   try {
     if (!can("sell")) {                                   // customer: place an order for staff to confirm
       if (!can("buy")) return;
       const name = $("#customer").value.trim(), phone = $("#phone").value.trim();
-      if (!name || !phone) return notify("Details needed","Please enter your name and phone number.","warn");
+      if (!name || !phone) return notify(t("details"),t("details_text"),"warn");
       await api("addOrder", {name, phone, lines});
       cart = {}; $("#customer").value = ""; $("#phone").value = "";
-      saveAll(); await refresh(); return notify("Order placed","Our staff will contact you soon.","success");
+      saveAll(); await refresh(); return notify(t("placed"),t("placed_text"),"success");
     }
     await api("addSale", {lines, discount:$("#discount").value, customer:$("#customer").value.trim()});
     cart = {}; $("#discount").value = 0; $("#customer").value = "";
-    saveAll(); await refresh(); notify("Sale completed","The sale was recorded.","success");
+    saveAll(); await refresh(); notify(t("sale_done"),t("sale_done_text"),"success");
   } catch {} finally { btn.disabled = false; }
 });
 $("#clear-sales").addEventListener("click", () => {
-  if (can("clearSales")) confirmBox("Clear all sales history?", "This permanently removes every sale record for all accounts.", {type:"danger", ok:"Clear history"}).then(y => { if (y) act("clearSales"); });
+  if (can("clearSales")) confirmBox(t("clear_q"), t("clear_text"), {type:"danger", ok:t("clear_ok")}).then(y => { if (y) act("clearSales"); });
 });
 
-function resetPForm(){ editId=null; $("#p-form").reset(); $("#p-save").textContent="Add product"; $("#p-cancel").hidden=true; }
+function resetPForm(){ editId=null; $("#p-form").reset(); $("#p-save").textContent=t("add_product"); $("#p-cancel").hidden=true; }
 $("#p-cancel").addEventListener("click", resetPForm);
 $("#p-form").addEventListener("submit", e => {
   e.preventDefault(); if (!can("manageProducts")) return;
-  const data = {brand:$("#p-brand").value.trim(), model:$("#p-model").value.trim(), size:+$("#p-size").value, price:+$("#p-price").value};
+  const data = {brand:$("#p-brand").value.trim(), model:$("#p-model").value.trim(), size:+$("#p-size").value, price:+$("#p-price").value, description:$("#p-desc").value};
   act(editId ? "updateProduct" : "addProduct", {...data, id:editId}); resetPForm();
 });
 $("#u-form").addEventListener("submit", e => {
@@ -317,15 +318,17 @@ function renderOrders(){
     <div class="order">
       <div class="ohead"><div><b>${esc(o.customer)}</b><br><small>📞 ${esc(o.phone)} · ${new Date(o.date).toLocaleString()}</small></div><b class="amt">${money(o.total)}</b></div>
       <ul>${o.lines.map(l => `<li><span>${l.qty} × ${esc(l.brand)} ${esc(l.model)}</span><span>${money(l.price*l.qty)}</span></li>`).join("")}</ul>
-      <div class="acts"><button class="ok" data-confirm="${o.id}">Confirm sale</button><button class="del" data-cancel="${o.id}">Cancel</button></div>
-    </div>`).join("") || `<div class="emptybox">${EMPTY.sales}<h3>No pending orders</h3><p>Customer orders will show up here.</p></div>`;
+      <div class="acts"><button class="ok" data-confirm="${o.id}">${t("confirm_sale")}</button><button class="del" data-cancel="${o.id}">${t("cancel")}</button></div>
+    </div>`).join("") || `<div class="emptybox">${EMPTY.sales}<h3>${t("no_pending")}</h3><p>${t("no_pending_sub")}</p></div>`;
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || !can("viewOrders")) return;
   if (b.dataset.confirm) act("confirmOrder", {id:+b.dataset.confirm});
-  if (b.dataset.cancel) { const id = +b.dataset.cancel; confirmBox("Cancel this order?", "The customer's order will be removed.", {type:"danger", ok:"Cancel order", cancel:"Keep"}).then(y => { if (y) act("cancelOrder", {id}); }); }
+  if (b.dataset.cancel) { const id = +b.dataset.cancel; confirmBox(t("cancel_order"), t("cancel_order_text"), {type:"danger", ok:t("cancel_order_ok"), cancel:t("keep")}).then(y => { if (y) act("cancelOrder", {id}); }); }
 });
 
+$("#lang-btn").addEventListener("click", () => { lang = lang==="en" ? "km" : "en"; localStorage.setItem("tv_lang", lang); applyStatic(); show(current); });
+applyStatic();
 show("shop");
 refresh();
 
@@ -340,13 +343,13 @@ function discPreview(){
   $("#disc-new").textContent = money(eff({price:discP.price, discount:v, dtype:dType}));
   [...$("#disc-chips").children].forEach(c => c.classList.toggle("on", +c.dataset.val === v));
 }
-function setDType(t){
-  dType = t;
-  [...$("#disc-type").children].forEach(b => b.classList.toggle("on", b.dataset.t === t));
-  $("#disc-unit").textContent = t;
-  $("#disc-label").textContent = t==="%" ? "Discount (%)" : "Discount amount ($)";
-  dIn.max = t==="%" ? 100 : discP.price;
-  $("#disc-chips").innerHTML = PRESETS[t].map(n => `<button type="button" data-val="${n}">${t==="$" ? "$"+n : n+"%"}</button>`).join("");
+function setDType(ty){
+  dType = ty;
+  [...$("#disc-type").children].forEach(b => b.classList.toggle("on", b.dataset.t === ty));
+  $("#disc-unit").textContent = ty;
+  $("#disc-label").textContent = ty==="%" ? t("d.label_pct") : t("d.label_amt");
+  dIn.max = ty==="%" ? 100 : discP.price;
+  $("#disc-chips").innerHTML = PRESETS[ty].map(n => `<button type="button" data-val="${n}">${ty==="$" ? "$"+n : n+"%"}</button>`).join("");
   discPreview();
 }
 function openDiscount(p){
@@ -368,10 +371,10 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
 $("#upload-local").addEventListener("click", async () => {
   if (session.role !== "admin") return;
   const lp = load("tv_products", null);
-  if (!lp || !lp.length) return notify("Nothing to upload","This browser has no local data to upload.","info");
-  if (!await confirmBox("Upload this device's data?", `${lp.length} products and ${load("tv_sales", []).length} sales from this browser will be uploaded.\n\nThis REPLACES the products, sales and pending orders currently in the shared database.`, {ok:"Upload & replace"})) return;
+  if (!lp || !lp.length) return notify(t("nothing"),t("nothing_text"),"info");
+  if (!await confirmBox(t("up_q"), t("up_text",{p:lp.length,s:load("tv_sales", []).length}), {ok:t("up_ok")})) return;
   api("migrate", {products:lp, sales:load("tv_sales", []), orders:load("tv_orders", []), force:true})
-    .then(() => { localStorage.setItem("tv_migrated", "1"); notify("Upload complete","All devices now show this data.","success"); refresh(); }, () => {});
+    .then(() => { localStorage.setItem("tv_migrated", "1"); notify(t("up_done"),t("up_done_text"),"success"); refresh(); }, () => {});
 });
 
 /* ---------- One-time import of this browser's old local data (admin only) ---------- */
@@ -379,7 +382,7 @@ async function offerMigration(){
   if (session.role !== "admin" || localStorage.getItem("tv_migrated")) return;
   const lp = load("tv_products", null);
   if (!lp || !lp.length) return;
-  if (!await confirmBox("Upload this device's data?", "This browser has product and sales data from before the shared database.\n\nUpload it now so every account sees it? (Replaces the default product list.)", {type:"info", ok:"Upload", cancel:"Not now"})) return;
+  if (!await confirmBox(t("up_q"), t("mig_text"), {type:"info", ok:t("mig_ok"), cancel:t("not_now")})) return;
   api("migrate", {products:lp, sales:load("tv_sales", []), orders:load("tv_orders", [])})
-    .then(() => { localStorage.setItem("tv_migrated", "1"); notify("Upload complete","Every account now sees this data.","success"); refresh(); }, () => {});
+    .then(() => { localStorage.setItem("tv_migrated", "1"); notify(t("up_done"),t("mig_done_text"),"success"); refresh(); }, () => {});
 }
