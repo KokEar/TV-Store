@@ -118,6 +118,15 @@ async function priceLines(lines){
 const sumLines = ls => Math.round(ls.reduce((s, l) => s + l.price * l.qty, 0) * 100) / 100;
 
 /* ---- actions ---- */
+// Sends the new order to the shop's Telegram chat through a bot. Needs env TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID; returns false if not configured or it fails.
+async function notifyTelegram(name, phone, address, ls){
+  const token = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chat) return false;
+  const items = ls.map(l => `• ${l.qty} × ${l.brand} ${l.model}${l.size ? ` (${l.size}-inch)` : ""} — $${Math.round(l.price*l.qty*100)/100}`).join("\n");
+  const text = `🛒 ការបញ្ជាទិញថ្មី\n${items}\nសរុប៖ $${sumLines(ls)}\nឈ្មោះ៖ ${name}\nលេខទូរស័ព្ទ៖ ${phone}\nអាសយដ្ឋាន៖ ${address}`;
+  try { const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({chat_id:chat, text})}); return r.ok; }
+  catch { return false; }
+}
 const actions = {
   async login({name, pass}){
     const [u] = await sql`select name, pass_hash, role from users where name = ${String(name || "").trim().toLowerCase()}`;
@@ -137,7 +146,7 @@ const actions = {
   async addOrder({name, phone, address, lines}){
     const ls = await priceLines(lines), id = Date.now();
     await sql`insert into orders (id, date, customer, phone, address, lines, total) values (${id}, ${id}, ${str(name,80,"name")}, ${str(phone,40,"phone number")}, ${str(address,200,"address")}, ${JSON.stringify(ls)}::jsonb, ${sumLines(ls)})`;
-    return {ok:true};
+    return {ok:true, sent: await notifyTelegram(name, phone, address, ls)};
   },
   async addSale({lines, discount, customer}, user){
     need(user, "sell");

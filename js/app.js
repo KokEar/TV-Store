@@ -342,9 +342,11 @@ $("#checkout").addEventListener("click", async () => {
       if (!name || !phone || !address) return notify(t("details"),t("details_text"),"warn");
       const km = I18N.km, items = cartIds().map(k => { const {p, v} = lineOf(k); return `• ${cart[k]} × ${p.brand} ${p.model}${v ? ` (${v.size}-inch)` : ""} — ${money(unit(p, v) * cart[k])}`; }).join("\n");
       const msg = km.order_msg.replace("{items}", items).replace("{total}", money(subtotal())).replace("{name}", name).replace("{phone}", phone).replace("{address}", address);
-      await api("addOrder", {name, phone, address, lines});
+      const res = await api("addOrder", {name, phone, address, lines});
       cart = {}; $("#customer").value = ""; $("#phone").value = ""; $("#address").value = "";
-      saveAll(); await refresh(); openTelegram(tgUrl(msg)); return;
+      saveAll(); await refresh();
+      if (res.sent) return notify(t("placed"),t("placed_text"),"success");   // server already sent it to Telegram
+      openTelegram(tgUrl(msg)); return;                                       // bot not configured: open Telegram with the message instead
     }
     await api("addSale", {lines, discount:$("#discount").value, customer:$("#customer").value.trim()});
     cart = {}; $("#discount").value = 0; $("#customer").value = "";
