@@ -128,6 +128,14 @@ function renderTabbar(){
   bar.innerHTML = tabs().map(tb =>
     `<button data-view="${tb.v}" class="${(tb.v==="catalog" ? current==="shop"&&mode==="acc" : tb.v==="shop" ? current==="shop"&&mode!=="acc" : tb.v===current)?"active":""}"><svg viewBox="0 0 24 24">${ICON[tb.v]}</svg><small>${t("tab."+tb.v)}</small></button>`).join("");
 }
+/* keep the tab bar resting on top of the footer when scrolled to the bottom */
+function dockTabbar(){
+  const bar=$("#tabbar"), f=document.querySelector(".sitefoot");
+  if(!bar||!f||!f.offsetParent){ if(bar) bar.style.bottom=""; return; }
+  const over=window.innerHeight-f.getBoundingClientRect().top;
+  bar.style.bottom=over>0?over+"px":"";
+}
+addEventListener("scroll",dockTabbar,{passive:true});addEventListener("resize",dockTabbar);
 function show(v){
   if (v !== "login" && v !== "cart" && !tabs().some(x => x.v === v)) v = "shop";
   if (v === "cart" && !(can("sell")||can("buy"))) v = "shop";   // permission guard
@@ -144,7 +152,7 @@ function show(v){
   $("#login-btn").hidden = true;   // staff sign in via /admin instead
   $("#cart-btn").hidden = v==="login" || !(can("sell")||can("buy"));
   $("#cart-btn").classList.toggle("on", v==="cart");
-  renderTabbar(); render();
+  renderTabbar(); render(); dockTabbar();
 }
 
 /* ---------- Renderers ---------- */
