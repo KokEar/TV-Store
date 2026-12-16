@@ -331,6 +331,15 @@ $("#disc-remove").addEventListener("click", () => { act("setDiscount", {id:discP
 $("#disc-form").addEventListener("submit", () => { act("setDiscount", {id:discP.id, discount:clampVal(dIn.value), dtype:dType}); });
 dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
 
+$("#upload-local").addEventListener("click", () => {
+  if (session.role !== "admin") return;
+  const lp = load("tv_products", null);
+  if (!lp || !lp.length) return alert("This browser has no local data to upload.");
+  if (!confirm(`Upload ${lp.length} products and ${load("tv_sales", []).length} sales from this browser?\n\nThis REPLACES the products, sales and pending orders currently in the shared database.`)) return;
+  api("migrate", {products:lp, sales:load("tv_sales", []), orders:load("tv_orders", []), force:true})
+    .then(() => { localStorage.setItem("tv_migrated", "1"); alert("Uploaded ✔ All devices now show this data."); refresh(); }, () => {});
+});
+
 /* ---------- One-time import of this browser's old local data (admin only) ---------- */
 function offerMigration(){
   if (session.role !== "admin" || localStorage.getItem("tv_migrated")) return;

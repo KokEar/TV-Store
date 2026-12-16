@@ -159,10 +159,11 @@ const actions = {
   },
 
   // one-time import of data that lived in an admin's browser before the shared database existed
-  async migrate({products, sales, orders}, user){
+  async migrate({products, sales, orders, force}, user){
     need(user, "manageUsers");
     const [{n}] = await sql`select count(*)::int as n from sales`;
-    if (n) fail(409, "The database already has sales; migration skipped");
+    if (n && !force) fail(409, "The database already has sales; migration skipped");
+    if (force) { await sql`delete from sales`; await sql`delete from orders`; }
     if (Array.isArray(products) && products.length) {
       await sql`delete from products`;
       for (const p of products) await sql`insert into products (id,brand,model,size,price,discount,dtype) values (${+p.id},${String(p.brand)},${String(p.model)},${Math.round(+p.size)},${+p.price},${+p.discount||0},${p.dtype==="$"?"$":(p.discount?"%":null)})`;
