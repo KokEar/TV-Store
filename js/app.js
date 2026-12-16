@@ -177,11 +177,23 @@ function renderSlider(){
 const TG_ICON = '<svg viewBox="0 0 24 24"><path d="M21.5 4.2 2.9 11.4c-1.3.5-1.2 1.2-.2 1.5l4.8 1.5 1.8 5.6c.2.6.1.8.7.8.5 0 .7-.2 1-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.8c.3-1.2-.5-1.8-1.4-1.3zM8.3 13.6l9.4-5.9c.4-.3.8-.1.5.2l-7.8 7-.3 3.3z"/></svg>';
 const CART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.4a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 7H6"/><path d="M13 8.5v5M10.5 11h5"/></svg>';
 function tgLink(p){
-  const v = curV(p), msg = t("tg_msg", {name:p.brand+" "+p.model+(v ? ` (${v.size}")` : ""), price:money(unit(p, v))});
+  const v = curV(p), msg = t("tg_msg", {name:p.brand+" "+p.model+(v ? ` (${v.size}-inch)` : ""), price:money(unit(p, v))});
   return (typeof TELEGRAM_USER === "string" && TELEGRAM_USER)
     ? `https://t.me/${encodeURIComponent(TELEGRAM_USER)}?text=${encodeURIComponent(msg)}`
     : `https://t.me/share/url?url=${encodeURIComponent(location.href)}&text=${encodeURIComponent(msg)}`;
 }
+// t.me is blocked on some networks: try the Telegram app link (tg://) first, fall back to the web link if the app doesn't open
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest("a.tg"); if (!a) return;
+  const u = new URL(a.href), m = u.pathname.match(/^\/share\/url$/) ? null : u.pathname.slice(1);
+  const app = m ? `tg://resolve?domain=${encodeURIComponent(m)}&text=${encodeURIComponent(u.searchParams.get("text")||"")}`
+                : `tg://msg_url?url=${encodeURIComponent(u.searchParams.get("url")||"")}&text=${encodeURIComponent(u.searchParams.get("text")||"")}`;
+  e.preventDefault();
+  let left = false; const onHide = () => { left = true; };
+  document.addEventListener("visibilitychange", onHide, {once:true}); window.addEventListener("blur", onHide, {once:true});
+  location.href = app;
+  setTimeout(() => { if (!left) window.open(a.href, "_blank", "noopener"); }, 1500);
+});
 const picInner = p => p.image ? `<img src="${esc(p.image)}" alt="${esc(p.brand+" "+p.model)}" loading="lazy">` : '<div class="tv"><div class="screen"></div></div>';
 function tags(p){
   const t=p.kind==="accessory" ? [] : [p.size+'"']; (p.model.match(/OLED|QLED|ULED|UHD|4K|HD|Smart|Google TV/gi)||[]).forEach(x=>{ if(!t.includes(x)) t.push(x); });
