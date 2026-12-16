@@ -227,21 +227,32 @@ function renderProducts(){
 const EMPTY = {
   cart:'<svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h10.2L20 7H6.2M9 20.5v.01M17 20.5v.01"/></svg>',
   sales:'<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>'};
-/* ---------- Telegram login (identifies the customer's Telegram account) ---------- */
-let tgUser = null, tgBot;   // tgBot: undefined = not asked yet, "" = bot not configured
-window.onTgAuth = u => { tgUser = u; tgWidget(); };
-async function tgWidget(){
+/* ---------- Telegram phone verification (bot asks the customer to share their contact) ---------- */
+let tgBot, vtoken = "", vphone = "", vpoll;   // tgBot: undefined = not asked yet, "" = bot not configured
+function tgStop(){ clearInterval(vpoll); vpoll = null; }
+async function tgVerifyStart(){
+  tgStop();
+  try {
+    const r = await api("tgStart", {}, true); vtoken = r.token; vphone = "";
+    openTelegram(`https://t.me/${r.bot}?start=${r.token}`);
+    tgWidget(true);
+    vpoll = setInterval(async () => {
+      try { const c = await api("tgCheck", {vtoken}, true); if (!c.verified) return; tgStop(); vphone = c.phone; $("#phone").value = c.phone; tgWidget(); } catch {}
+    }, 2000);
+    setTimeout(() => { if (!vphone && vpoll) { tgStop(); tgWidget(); } }, 10 * 60 * 1000);
+  } catch { tgWidget(); notify(t("wrong"), t("try_again"), "error"); }
+}
+async function tgWidget(waiting){
   const box = $("#tg-login"); if (!box) return;
-  if (can("sell")) { box.hidden = true; return; }
   if (tgBot === undefined) { try { tgBot = (await api("tgBot", {}, true)).bot || ""; } catch { return; } }
+  $("#phone").readOnly = !!vphone;
   if (!tgBot) { box.hidden = true; return; }
   box.hidden = false;
-  if (tgUser) { box.textContent = "✅ " + t("tg_as").replace("{n}", tgUser.username ? "@"+tgUser.username : tgUser.first_name); return; }
-  if (box.querySelector("script,iframe")) return;
+  if (vphone) { box.textContent = "✅ " + t("tg_ok").replace("{n}", vphone); return; }
   box.textContent = "";
-  const s = document.createElement("script"); s.async = true; s.src = "https://telegram.org/js/telegram-widget.js?22";
-  Object.entries({"telegram-login":tgBot, size:"large", onauth:"onTgAuth(user)", "request-access":"write"}).forEach(([k,v]) => s.setAttribute("data-"+k, v));
-  box.appendChild(s);
+  const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = waiting ? t("tg_waiting") : t("tg_verify");
+  b.addEventListener("click", tgVerifyStart);
+  box.appendChild(b);
 }
 function renderCart(){
   const ids = cartIds();
@@ -355,11 +366,12 @@ $("#checkout").addEventListener("click", async () => {
     if (!can("sell")) {                                   // customer: place an order for staff to confirm
       if (!can("buy")) return;
       const name = $("#customer").value.trim(), phone = $("#phone").value.trim(), address = $("#address").value.trim();
+      if (tgBot && !vphone) return notify(t("tg_needed"),t("tg_needed_text"),"warn");   // bot configured: phone must be verified via Telegram
       if (!name || !phone || !address) return notify(t("details"),t("details_text"),"warn");
       const km = I18N.km, items = cartIds().map(k => { const {p, v} = lineOf(k); return `• ${cart[k]} × ${p.brand} ${p.model}${v ? ` (${v.size}-inch)` : ""} — ${money(unit(p, v) * cart[k])}`; }).join("\n");
       const msg = km.order_msg.replace("{items}", items).replace("{total}", money(subtotal())).replace("{name}", name).replace("{phone}", phone).replace("{address}", address);
-      const res = await api("addOrder", {name, phone, address, lines, tg:tgUser});
-      cart = {}; $("#customer").value = ""; $("#phone").value = ""; $("#address").value = "";
+      const res = await api("addOrder", {name, phone, address, lines, vtoken});
+      cart = {}; $("#customer").value = ""; $("#phone").value = ""; $("#address").value = ""; vtoken = vphone = ""; tgWidget();
       saveAll(); await refresh();
       if (res.sent) return notify(t("placed"),t("placed_text"),"success");   // server already sent it to Telegram
       openTelegram(tgUrl(msg)); return;                                       // bot not configured: open Telegram with the message instead
