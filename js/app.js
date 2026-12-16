@@ -325,7 +325,7 @@ $("#login-form").addEventListener("submit", async e => {
   try {
     const u = await api("login", {name:$("#l-user").value, pass:$("#l-pass").value}, true);
     session = {name:u.name, role:u.role, token:u.token}; store("tv_session", session);
-    $("#l-err").hidden = true; form.reset(); await refresh(); show("shop"); offerMigration();
+    $("#l-err").hidden = true; form.reset(); leaveAdminUrl(); await refresh(); show("shop"); offerMigration();
   } catch { $("#l-err").textContent = t("wrong_login"); $("#l-err").hidden = false; }
 });
 $("#logout").addEventListener("click", () => {
@@ -407,8 +407,10 @@ $("#u-form").addEventListener("submit", e => {
 });
 
 
+const isAdminUrl = () => /^\/admin\/?$/.test(location.pathname);
+const leaveAdminUrl = () => { if (isAdminUrl()) history.replaceState(null, "", "/"); };
 $("#login-btn").addEventListener("click", () => show("login"));
-$("#back-shop").addEventListener("click", () => show("shop"));
+$("#back-shop").addEventListener("click", () => { leaveAdminUrl(); show("shop"); });
 
 /* ---------- Customer orders (staff) ---------- */
 function renderOrders(){
@@ -429,7 +431,7 @@ document.addEventListener("click", e => {
 
 $("#lang-btn").addEventListener("click", () => { lang = lang==="en" ? "km" : "en"; localStorage.setItem("tv_lang", lang); applyStatic(); show(current); });
 applyStatic();
-show("shop");
+show(isAdminUrl() && session.role === "customer" ? "login" : "shop");
 refresh();
 
 /* ---------- Discount dialog ---------- */
