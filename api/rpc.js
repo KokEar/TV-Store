@@ -69,6 +69,7 @@ function ensure(){
     await sql`create table if not exists sales (id serial primary key, date bigint not null, seller text, customer text, items int not null, total numeric not null)`;
     await sql`create table if not exists orders (id bigint primary key, date bigint not null, customer text not null, phone text not null, status text not null default 'pending', lines jsonb not null, total numeric not null)`;
     await sql`alter table orders add column if not exists address text not null default ''`;
+    await sql`alter table orders add column if not exists tg text not null default ''`;
     await sql`create table if not exists meta (key text primary key, value text)`;
     const [{n}] = await sql`select count(*)::int as n from meta where key = 'seeded'`;
     if (!n) {
@@ -119,11 +120,28 @@ const sumLines = ls => Math.round(ls.reduce((s, l) => s + l.price * l.qty, 0) * 
 
 /* ---- actions ---- */
 // Sends the new order to the shop's Telegram chat through a bot. Needs env TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID; returns false if not configured or it fails.
-async function notifyTelegram(name, phone, address, ls){
+let botName;
+async function botUsername(){
+  const token = process.env.TELEGRAM_BOT_TOKEN; if (!token) return "";
+  if (botName) return botName;
+  try { const j = await (await fetch(`https://api.telegram.org/bot${token}/getMe`)).json(); return j.ok ? (botName = j.result.username) : ""; } catch { return ""; }
+}
+// Verifies data from the Telegram Login Widget (HMAC with the bot token). Returns {id, username, name} or null.
+function verifyTg(d){
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  if (!token || !d || typeof d !== "object" || !d.hash || !d.id) return null;
+  const check = Object.keys(d).filter(k => k !== "hash").sort().map(k => `${k}=${d[k]}`).join("\n");
+  const good = crypto.createHmac("sha256", crypto.createHash("sha256").update(token).digest()).update(check).digest("hex");
+  if (String(d.hash).length !== good.length || !crypto.timingSafeEqual(Buffer.from(String(d.hash)), Buffer.from(good))) return null;
+  if (Date.now()/1000 - Number(d.auth_date) > 86400) return null;
+  return {id:String(d.id), username:String(d.username || ""), name:[d.first_name, d.last_name].filter(Boolean).join(" ")};
+}
+const tgLabel = u => u ? (u.username ? `@${u.username}` : u.name) + ` (id ${u.id})` : "";
+async function notifyTelegram(name, phone, address, ls, tg){
   const token = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
   if (!token || !chat) return false;
   const items = ls.map(l => `• ${l.qty} × ${l.brand} ${l.model}${l.size ? ` (${l.size}-inch)` : ""} — $${Math.round(l.price*l.qty*100)/100}`).join("\n");
-  const text = `🛒 ការបញ្ជាទិញថ្មី\n${items}\nសរុប៖ $${sumLines(ls)}\nឈ្មោះ៖ ${name}\nលេខទូរស័ព្ទ៖ ${phone}\nអាសយដ្ឋាន៖ ${address}`;
+  const text = `🛒 ការបញ្ជាទិញថ្មី\n${items}\nសរុប៖ $${sumLines(ls)}\nឈ្មោះ៖ ${name}\nលេខទូរស័ព្ទ៖ ${phone}\nអាសយដ្ឋាន៖ ${address}${tg ? `\nTelegram៖ ${tgLabel(tg)}` : ""}`;
   try { const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({chat_id:chat, text})}); return r.ok; }
   catch { return false; }
 }
@@ -139,14 +157,17 @@ const actions = {
     const perms = PERMS[user.role];
     if (perms.includes("viewSales")) out.sales = await sql`select date::float8 as date, seller, customer, items, total::float8 as total from sales order by id`;
     else if (perms.includes("viewOwnSales")) out.sales = await sql`select date::float8 as date, seller, customer, items, total::float8 as total from sales where seller = ${user.name} order by id`;
-    if (perms.includes("viewOrders")) out.orders = await sql`select id::float8 as id, date::float8 as date, customer, phone, address, status, lines, total::float8 as total from orders where status = 'pending' order by id`;
+    if (perms.includes("viewOrders")) out.orders = await sql`select id::float8 as id, date::float8 as date, customer, phone, address, tg, status, lines, total::float8 as total from orders where status = 'pending' order by id`;
     if (perms.includes("manageUsers")) out.users = await sql`select name, role from users order by name`;
     return out;
   },
-  async addOrder({name, phone, address, lines}){
+  async tgBot(){ return {bot: await botUsername()}; },
+  async addOrder({name, phone, address, lines, tg}){
     const ls = await priceLines(lines), id = Date.now();
-    await sql`insert into orders (id, date, customer, phone, address, lines, total) values (${id}, ${id}, ${str(name,80,"name")}, ${str(phone,40,"phone number")}, ${str(address,200,"address")}, ${JSON.stringify(ls)}::jsonb, ${sumLines(ls)})`;
-    return {ok:true, sent: await notifyTelegram(name, phone, address, ls)};
+    const u = verifyTg(tg);
+    if (process.env.TELEGRAM_BOT_TOKEN && tg && !u) fail(400, "Telegram login expired, please connect again");
+    await sql`insert into orders (id, date, customer, phone, address, tg, lines, total) values (${id}, ${id}, ${str(name,80,"name")}, ${str(phone,40,"phone number")}, ${str(address,200,"address")}, ${tgLabel(u)}, ${JSON.stringify(ls)}::jsonb, ${sumLines(ls)})`;
+    return {ok:true, sent: await notifyTelegram(name, phone, address, ls, u)};
   },
   async addSale({lines, discount, customer}, user){
     need(user, "sell");

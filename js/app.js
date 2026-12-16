@@ -227,6 +227,22 @@ function renderProducts(){
 const EMPTY = {
   cart:'<svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h10.2L20 7H6.2M9 20.5v.01M17 20.5v.01"/></svg>',
   sales:'<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>'};
+/* ---------- Telegram login (identifies the customer's Telegram account) ---------- */
+let tgUser = null, tgBot;   // tgBot: undefined = not asked yet, "" = bot not configured
+window.onTgAuth = u => { tgUser = u; tgWidget(); };
+async function tgWidget(){
+  const box = $("#tg-login"); if (!box) return;
+  if (can("sell")) { box.hidden = true; return; }
+  if (tgBot === undefined) { try { tgBot = (await api("tgBot", {}, true)).bot || ""; } catch { return; } }
+  if (!tgBot) { box.hidden = true; return; }
+  box.hidden = false;
+  if (tgUser) { box.textContent = "✅ " + t("tg_as").replace("{n}", tgUser.username ? "@"+tgUser.username : tgUser.first_name); return; }
+  if (box.querySelector("script,iframe")) return;
+  box.textContent = "";
+  const s = document.createElement("script"); s.async = true; s.src = "https://telegram.org/js/telegram-widget.js?22";
+  Object.entries({"telegram-login":tgBot, size:"large", onauth:"onTgAuth(user)", "request-access":"write"}).forEach(([k,v]) => s.setAttribute("data-"+k, v));
+  box.appendChild(s);
+}
 function renderCart(){
   const ids = cartIds();
   $("#cart-items").innerHTML = ids.map(id => { const {p, v} = lineOf(id), n = cart[id]; return `
@@ -246,7 +262,7 @@ function renderCart(){
   $("#subtotal").textContent = money(sub);
   $("#total").textContent = money(sub - disc);
   const buy = !can("sell");
-  $("#phone").hidden = !buy; $("#address").hidden = !buy;
+  $("#phone").hidden = !buy; $("#address").hidden = !buy; tgWidget();
   $("#customer").placeholder = buy ? t("your_name") : t("cust_opt");
   $("#checkout").textContent = (buy ? t("buy_now") : t("complete_sale")) + ` · ${money(sub - disc)}`;
 }
@@ -340,9 +356,10 @@ $("#checkout").addEventListener("click", async () => {
       if (!can("buy")) return;
       const name = $("#customer").value.trim(), phone = $("#phone").value.trim(), address = $("#address").value.trim();
       if (!name || !phone || !address) return notify(t("details"),t("details_text"),"warn");
+      if (tgBot && !tgUser) return notify(t("tg_needed"),t("tg_needed_text"),"warn");
       const km = I18N.km, items = cartIds().map(k => { const {p, v} = lineOf(k); return `• ${cart[k]} × ${p.brand} ${p.model}${v ? ` (${v.size}-inch)` : ""} — ${money(unit(p, v) * cart[k])}`; }).join("\n");
       const msg = km.order_msg.replace("{items}", items).replace("{total}", money(subtotal())).replace("{name}", name).replace("{phone}", phone).replace("{address}", address);
-      const res = await api("addOrder", {name, phone, address, lines});
+      const res = await api("addOrder", {name, phone, address, lines, tg:tgUser});
       cart = {}; $("#customer").value = ""; $("#phone").value = ""; $("#address").value = "";
       saveAll(); await refresh();
       if (res.sent) return notify(t("placed"),t("placed_text"),"success");   // server already sent it to Telegram
@@ -417,7 +434,7 @@ function renderOrders(){
   $("#o-count").textContent = pending.length;
   $("#o-list").innerHTML = pending.slice().reverse().map(o => `
     <div class="order">
-      <div class="ohead"><div><b>${esc(o.customer)}</b><br><small>📞 ${esc(o.phone)} · ${new Date(o.date).toLocaleString()}</small>${o.address ? `<br><small>📍 ${esc(o.address)}</small>` : ""}</div><b class="amt">${money(o.total)}</b></div>
+      <div class="ohead"><div><b>${esc(o.customer)}</b><br><small>📞 ${esc(o.phone)} · ${new Date(o.date).toLocaleString()}</small>${o.address ? `<br><small>📍 ${esc(o.address)}</small>` : ""}${o.tg ? `<br><small>✈️ ${esc(o.tg)}</small>` : ""}</div><b class="amt">${money(o.total)}</b></div>
       <ul>${o.lines.map(l => `<li><span>${l.qty} × ${esc(l.brand)} ${esc(l.model)}</span><span>${money(l.price*l.qty)}</span></li>`).join("")}</ul>
       <div class="acts"><button class="ok" data-confirm="${o.id}">${t("confirm_sale")}</button><button class="del" data-cancel="${o.id}">${t("cancel")}</button></div>
     </div>`).join("") || `<div class="emptybox">${EMPTY.sales}<h3>${t("no_pending")}</h3><p>${t("no_pending_sub")}</p></div>`;
