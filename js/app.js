@@ -1,4 +1,6 @@
 const $ = s => document.querySelector(s);
+// Descriptions are stored as "Khmer text (English text)"; show only the part for the current language.
+const descText = d => { const m = /^([\s\S]*?)\s*\(([^()]*)\)\s*$/.exec(d || ""); return m ? (lang === "en" ? m[2] : m[1]).trim() || d : d || ""; };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money = n => "$" + Number(n).toLocaleString(undefined,{minimumFractionDigits:Number.isInteger(+n)?0:2,maximumFractionDigits:2});
 const load = (k,d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -54,10 +56,12 @@ const notify  = (title, text, type="info") => ask({title, text, type});
 const confirmBox = (title, text, opts={}) => ask({title, text, type:"warn", ok:t("confirm"), cancel:t("cancel"), ...opts});
 
 /* ---------- Server (Neon Postgres via /api/rpc) ---------- */
+// On localhost (static server, `vercel dev`, file preview...) talk straight to the production API so both share the same data.
+const API_URL = /^(localhost|127\.0\.0\.1|\[::1\]|192\.168\.)/.test(location.hostname) ? "https://smart-tv-store.vercel.app/api/rpc" : "/api/rpc";
 async function api(action, body = {}, quiet = false){
   let r, j = {};
   try {
-    r = await fetch("/api/rpc", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({action, token:session.token, ...body})});
+    r = await fetch(API_URL, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({action, token:session.token, ...body})});
     j = await r.json().catch(() => ({}));
   } catch { if (!quiet) notify(t("conn_title"),t("conn_text"),"error"); throw new Error("network"); }
   if (!r.ok) {
@@ -71,9 +75,21 @@ async function refresh(){
   try {
     const s = await api("state", {}, true);
     products = s.products; sales = s.sales || []; orders = s.orders || []; users = s.users || [];
+    lastState = JSON.stringify(s);
   } catch {}
   loading = false; show(current);
 }
+// Live sync: poll the server so edits made anywhere (e.g. on production) appear here without a reload.
+let lastState = "";
+setInterval(async () => {
+  if (document.hidden || loading || document.querySelector("dialog[open]")) return;
+  try {
+    const s = await api("state", {}, true), j = JSON.stringify(s);
+    if (j === lastState) return;
+    lastState = j; products = s.products; sales = s.sales || []; orders = s.orders || []; users = s.users || [];
+    show(current);
+  } catch {}
+}, 5000);
 const act = (action, body) => api(action, body).then(refresh, () => {});
 
 const byId = id => products.find(p => p.id == id);
@@ -123,7 +139,7 @@ function render(){
   if (current==="shop") { renderChips(); renderProducts(); }
   if (current==="cart") renderCart();
   if (current==="sales") renderSales();
-  if (current==="products") renderManageProducts();
+  if (current==="products") { renderManageProducts(); setPrev(pf); }
   if (current==="users") renderUsers();
   if (current==="orders") renderOrders();
   updateBadge();
@@ -144,6 +160,7 @@ function tgLink(p){
     ? `https://t.me/${encodeURIComponent(TELEGRAM_USER)}?text=${encodeURIComponent(msg)}`
     : `https://t.me/share/url?url=${encodeURIComponent(location.href)}&text=${encodeURIComponent(msg)}`;
 }
+const picInner = p => p.image ? `<img src="${esc(p.image)}" alt="${esc(p.brand+" "+p.model)}" loading="lazy">` : '<div class="tv"><div class="screen"></div></div>';
 function tags(p){
   const t=[p.size+'"']; (p.model.match(/OLED|QLED|ULED|UHD|4K|HD|Smart|Google TV/gi)||[]).forEach(x=>{ if(!t.includes(x)) t.push(x); });
   return t.slice(0,4).map(x=>`<span class="tag">${esc(x)}</span>`).join("");
@@ -152,18 +169,19 @@ function renderProducts(){
   const q = $("#search").value.toLowerCase();
   const list = products.filter(p => (brand==="All"||p.brand===brand) && (p.brand+" "+p.model).toLowerCase().includes(q));
   $("#products").innerHTML = list.map(p => { const n = cart[p.id]||0; return `
-    <div class="item">
-      <div class="pic"><div class="tv"><div class="screen"></div></div></div>
-      <div class="info">
-        <small class="brand">${esc(p.brand)}</small>
-        <h3>${esc(p.model)}</h3>
-        <div class="tags">${tags(p)}</div>${p.description ? `<p class="desc">${esc(p.description)}</p>` : ""}
-        <div class="foot"><span class="price">${money(eff(p))}${p.discount ? ` <s class="was">${money(p.price)}</s>` : ""}</span>
-        <div class="btns"><a class="tg" href="${tgLink(p)}" target="_blank" rel="noopener" aria-label="${t("chat_tg")}" title="${t("chat_tg")}">${TG_ICON}<span>${t("chat_tg")}</span></a></div></div>
+    <article class="item pcard">
+      <div class="pic">${p.discount ? `<span class="off badge">${discLabel(p)}</span>` : ""}${picInner(p)}
         ${n ? `<div class="qty corner"><button data-dec="${p.id}">−</button><b>${n}</b><button data-add="${p.id}">+</button></div>`
             : `<button class="add corner" data-add="${p.id}" aria-label="${t("add_cart")}" title="${t("add_cart")}">${CART_ICON}</button>`}
       </div>
-    </div>`; }).join("") || `<p class="empty">${loading ? t("loading") : t("no_tvs")}</p>`;
+      <div class="info">
+        <small class="brand">${esc(p.brand)}</small>
+        <h3>${esc(p.model)}</h3>
+        <div class="tags">${tags(p)}</div>${p.description ? `<p class="desc">${esc(descText(p.description))}</p>` : ""}
+        <div class="foot"><span class="price">${money(eff(p))}${p.discount ? ` <s class="was">${money(p.price)}</s>` : ""}</span></div>
+        <a class="tg" href="${tgLink(p)}" target="_blank" rel="noopener" aria-label="${t("chat_tg")}" title="${t("chat_tg")}">${TG_ICON}<span>${t("chat_tg")}</span></a>
+      </div>
+    </article>`; }).join("") || `<p class="empty">${loading ? t("loading") : t("no_tvs")}</p>`;
 }
 const EMPTY = {
   cart:'<svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h10.2L20 7H6.2M9 20.5v.01M17 20.5v.01"/></svg>',
@@ -172,7 +190,7 @@ function renderCart(){
   const ids = cartIds();
   $("#cart-items").innerHTML = ids.map(id => { const p = byId(id), n = cart[id]; return `
     <div class="citem">
-      <div class="pic sm"><div class="tv"><div class="screen"></div></div></div>
+      <div class="pic sm">${picInner(p)}</div>
       <div class="info">
         <small class="brand">${esc(p.brand)}</small>
         <h3>${esc(p.model)}</h3>
@@ -218,7 +236,7 @@ function renderSales(){
 function renderManageProducts(){
   $("#p-save").textContent = t(editId ? "save_changes" : "add_product");
   $("#p-list").innerHTML = products.map(p => `
-    <div class="row"><div><b>${esc(p.brand)}</b> <small>${p.size}"</small><br><small>${esc(p.model)}</small>${p.description ? `<p class="desc">${esc(p.description)}</p>` : "<br>"}${p.discount ? `<s class="was">${money(p.price)}</s> <b>${money(eff(p))}</b> <span class="off">${discLabel(p)}</span>` : money(p.price)}</div>
+    <div class="row"><div class="rthumb">${p.image ? `<img src="${esc(p.image)}" alt="">` : ""}</div><div style="flex:1;min-width:0"><b>${esc(p.brand)}</b> <small>${p.size}"</small><br><small>${esc(p.model)}</small>${p.description ? `<p class="desc">${esc(descText(p.description))}</p>` : "<br>"}${p.discount ? `<s class="was">${money(p.price)}</s> <b>${money(eff(p))}</b> <span class="off">${discLabel(p)}</span>` : money(p.price)}</div>
     <div class="acts"><button data-disc="${p.id}">${t("discount")}</button><button data-edit="${p.id}">${t("edit")}</button><button class="del" data-delp="${p.id}">${t("delete")}</button></div></div>`).join("")
     || `<p class="empty">${t("no_products")}</p>`;
 }
@@ -239,7 +257,7 @@ document.addEventListener("click", e => {
   if (d.view) show(d.view);
   if (d.edit && can("manageProducts")) {
     const p = byId(d.edit); editId = p.id;
-    $("#p-brand").value=p.brand; $("#p-model").value=p.model; $("#p-size").value=p.size; $("#p-price").value=p.price; $("#p-desc").value=p.description||"";
+    $("#p-brand").value=p.brand; $("#p-model").value=p.model; $("#p-size").value=p.size; $("#p-price").value=p.price; $("#p-desc").value=p.description||""; pImage=undefined; setPrev(p.image||"");
     $("#p-save").textContent=t("save_changes"); $("#p-cancel").hidden=false; scrollTo(0,0);
   }
   if (d.disc && can("manageProducts")) openDiscount(byId(d.disc));
@@ -292,11 +310,29 @@ $("#clear-sales").addEventListener("click", () => {
   if (can("clearSales")) confirmBox(t("clear_q"), t("clear_text"), {type:"danger", ok:t("clear_ok")}).then(y => { if (y) act("clearSales"); });
 });
 
-function resetPForm(){ editId=null; $("#p-form").reset(); $("#p-save").textContent=t("add_product"); $("#p-cancel").hidden=true; }
+let pImage; // undefined = unchanged, "" = removed, data URL = new photo
+function setPrev(src){
+  pf = src; $("#p-prev").classList.toggle("has", !!src);
+  $("#p-prev").innerHTML = src ? `<img src="${esc(src)}" alt=""><span class="chg">${t("upload_photo")}</span>` : `<svg viewBox="0 0 24 24"><path d="M4 8a2 2 0 0 1 2-2h1.5l1.2-1.6A1 1 0 0 1 9.500 4h5a1 1 0 0 1 .8.4L16.500 6H18a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM12 16a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z"/></svg><b>${t("upload_photo")}</b><small>JPG · PNG · WebP</small>`; $("#p-rmimg").hidden = !src;
+}
+let pf = "";
+function shrink(file, max=700){ return new Promise((ok, no) => {
+  const im = new Image(), u = URL.createObjectURL(file);
+  im.onload = () => { const r = Math.min(1, max/Math.max(im.width, im.height)), c = document.createElement("canvas");
+    c.width = Math.round(im.width*r); c.height = Math.round(im.height*r);
+    const x = c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height);
+    URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg",.82)); };
+  im.onerror = () => no(new Error("bad image")); im.src = u; }); }
+$("#p-file").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try { pImage = await shrink(f); setPrev(pImage); } catch { alert(t("no_image")); }
+});
+$("#p-rmimg").addEventListener("click", () => { pImage = ""; setPrev(""); });
+function resetPForm(){ editId=null; pImage=undefined; setPrev(""); $("#p-form").reset(); $("#p-save").textContent=t("add_product"); $("#p-cancel").hidden=true; }
 $("#p-cancel").addEventListener("click", resetPForm);
 $("#p-form").addEventListener("submit", e => {
   e.preventDefault(); if (!can("manageProducts")) return;
-  const data = {brand:$("#p-brand").value.trim(), model:$("#p-model").value.trim(), size:+$("#p-size").value, price:+$("#p-price").value, description:$("#p-desc").value};
+  const data = {brand:$("#p-brand").value.trim(), model:$("#p-model").value.trim(), size:+$("#p-size").value, price:+$("#p-price").value, description:$("#p-desc").value}; if (pImage !== undefined) data.image = pImage;
   act(editId ? "updateProduct" : "addProduct", {...data, id:editId}); resetPForm();
 });
 $("#u-form").addEventListener("submit", e => {
@@ -368,6 +404,17 @@ $("#disc-remove").addEventListener("click", () => { act("setDiscount", {id:discP
 $("#disc-form").addEventListener("submit", () => { act("setDiscount", {id:discP.id, discount:clampVal(dIn.value), dtype:dType}); });
 dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
 
+$("#export-json").addEventListener("click", async () => {
+  if (session.role !== "admin") return;
+  try {
+    const s = await api("state");   // fresh copy from the server
+    const out = {exported_at:new Date().toISOString(), products:s.products, sales:s.sales||[], orders:s.orders||[], users:s.users||[]};
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], {type:"application/json"}));
+    a.download = "tv-store-" + new Date().toISOString().slice(0,10) + ".json";
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  } catch {}
+});
 $("#upload-local").addEventListener("click", async () => {
   if (session.role !== "admin") return;
   const lp = load("tv_products", null);

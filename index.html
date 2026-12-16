@@ -79,6 +79,11 @@
       <input id="p-model" data-i18n-ph="model" required>
       <input id="p-size" type="number" min="1" data-i18n-ph="size" required>
       <input id="p-price" type="number" min="0" step="any" data-i18n-ph="price" required>
+      <div class="imgup">
+        <label class="drop" for="p-file" id="p-prev"></label>
+        <button type="button" class="imgx" id="p-rmimg" hidden aria-label="Remove photo">✕</button>
+        <input type="file" id="p-file" accept="image/*" hidden>
+      </div>
       <textarea id="p-desc" rows="3" maxlength="1000" data-i18n-ph="desc"></textarea>
       <button class="btn primary" id="p-save"></button>
       <button type="button" class="btn ghost" id="p-cancel" data-i18n="cancel_edit" hidden></button>
@@ -99,6 +104,7 @@
       <b data-i18n="sync"></b>
       <p style="margin:6px 0;color:#667" data-i18n="sync_text"></p>
       <button type="button" class="btn ghost" id="upload-local" data-i18n="upload_local"></button>
+      <button type="button" class="btn ghost" id="export-json" data-i18n="export_json" style="margin-top:8px"></button>
     </div>
   </section>
 </main>

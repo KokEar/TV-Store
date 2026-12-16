@@ -53,11 +53,13 @@ function khmerDesc(p){
 }
 
 /* ---- schema ---- */
+const img = v => { v = String(v ?? ""); if (!v) return ""; if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(v) || v.length > 400000) throw new Error("Invalid or too large image"); return v; };
 let ready;
 function ensure(){
   return ready ||= (async () => {
     await sql`create table if not exists products (id serial primary key, brand text not null, model text not null, size int not null, price numeric not null, discount numeric not null default 0, dtype text)`;
     await sql`alter table products add column if not exists description text`;
+    await sql`alter table products add column if not exists image text`;
     // one-time backfill: products that have never had a description (NULL) get a Khmer one; later edits/blank values are left alone
     for (const p of await sql`select id, brand, model, size from products where description is null`)
       await sql`update products set description = ${khmerDesc(p)} where id = ${p.id} and description is null`;
@@ -84,8 +86,8 @@ const str = (v, max, what) => { v = String(v ?? "").trim(); if (!v || v.length >
 const need = (user, perm) => { if (!user) fail(401, "Please log in"); if (!(PERMS[user.role] || []).includes(perm)) fail(403, "Not allowed"); };
 
 async function allProducts(){
-  const rows = await sql`select id, brand, model, size, price::float8 as price, discount::float8 as discount, dtype, description from products order by id`;
-  return rows.map(r => ({id:r.id, brand:r.brand, model:r.model, size:r.size, price:r.price, discount:r.discount, dtype:r.dtype, description:r.description || ""}));
+  const rows = await sql`select id, brand, model, size, price::float8 as price, discount::float8 as discount, dtype, description, image from products order by id`;
+  return rows.map(r => ({id:r.id, brand:r.brand, model:r.model, size:r.size, price:r.price, discount:r.discount, dtype:r.dtype, description:r.description || "", image:r.image || ""}));
 }
 async function priceLines(lines){
   if (!Array.isArray(lines) || !lines.length || lines.length > 100) fail(400, "Cart is empty");
@@ -140,12 +142,13 @@ const actions = {
 
   async addProduct(b, user){
     need(user, "manageProducts");
-    await sql`insert into products (brand, model, size, price, description) values (${str(b.brand,60,"brand")}, ${str(b.model,120,"model")}, ${Math.round(num(b.size,1,500))}, ${num(b.price,0,1e7)}, ${String(b.description ?? "").trim().slice(0,1000)})`;
+    await sql`insert into products (brand, model, size, price, description, image) values (${str(b.brand,60,"brand")}, ${str(b.model,120,"model")}, ${Math.round(num(b.size,1,500))}, ${num(b.price,0,1e7)}, ${String(b.description ?? "").trim().slice(0,1000)}, ${img(b.image) || null})`;
     return {ok:true};
   },
   async updateProduct(b, user){
     need(user, "manageProducts");
     await sql`update products set brand=${str(b.brand,60,"brand")}, model=${str(b.model,120,"model")}, size=${Math.round(num(b.size,1,500))}, price=${num(b.price,0,1e7)}, description=${String(b.description ?? "").trim().slice(0,1000)} where id=${+b.id}`;
+    if (b.image !== undefined) await sql`update products set image=${img(b.image) || null} where id=${+b.id}`;
     return {ok:true};
   },
   async setDiscount({id, discount, dtype}, user){
@@ -196,6 +199,11 @@ const PROD_API = "https://smart-tv-store.vercel.app/api/rpc";
 
 module.exports = async (req, res) => {
   res.setHeader("cache-control", "no-store");
+  // CORS so localhost pages can use the production API directly (auth is a bearer token in the body, no cookies)
+  res.setHeader("access-control-allow-origin", "*");
+  res.setHeader("access-control-allow-headers", "content-type");
+  res.setHeader("access-control-allow-methods", "POST, OPTIONS");
+  if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") return res.status(405).json({error:"POST only"});
   if (/^(localhost|127\.0\.0\.1|\[::1\]|192\.168\.)/.test(String(req.headers.host || "")) && !process.env.LOCAL_DB) {
     try {
