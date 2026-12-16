@@ -207,3 +207,19 @@ input:focus,select:focus{border-color:var(--acc)}
 .dtype button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px #0002}
 .acts button[data-disc]{background:#dcfce7;color:#15803d}
 .acts button[data-disc]:active{background:#bbf7d0}
+
+/* message / confirm dialog */
+.msg{width:min(92vw,360px)}
+.msg[open]{animation:mpop .16s ease-out}
+@keyframes mpop{from{opacity:0;transform:translateY(8px) scale(.97)}}
+.mbody{padding:26px 22px 18px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px}
+.micon{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;margin-bottom:4px}
+.micon svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.micon.success{background:#dcfce7;color:#15803d}
+.micon.error,.micon.danger{background:#fee2e2;color:#b91c1c}
+.micon.warn{background:#fef3c7;color:#b45309}
+.micon.info{background:#ffe9e2;color:var(--acc)}
+.mbody p{color:var(--mut);font-size:.92rem;white-space:pre-line}
+.mbody .dacts{width:100%;margin-top:10px}
+.dbtn.danger{background:#dc2626;color:#fff;flex:1.4}
+.dbtn.danger:active{background:#b91c1c}

@@ -23,16 +23,46 @@ let cart = load("tv_cart", {});
 let brand = "All", editId = null, current = "shop";
 const saveAll = () => store("tv_cart", cart);       // only the cart lives in the browser; everything else is in the shared database
 
+/* ---------- Message / confirm dialog ---------- */
+const MSG_ICONS = {
+  success:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  error:'<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/>',
+  warn:'<path d="M12 4l9 16H3z"/><path d="M12 10v4.5M12 17.5v.01"/>',
+  danger:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/>',
+};
+function ask({title, text="", type="info", ok="OK", cancel=null}){
+  const d = $("#msg-dlg");
+  if (d.open) d.close();
+  $("#msg-icon").className = "micon " + type;
+  $("#msg-icon").innerHTML = `<svg viewBox="0 0 24 24">${MSG_ICONS[type] || MSG_ICONS.info}</svg>`;
+  $("#msg-title").textContent = title;
+  $("#msg-text").textContent = text; $("#msg-text").hidden = !text;
+  const okB = $("#msg-ok"), caB = $("#msg-cancel");
+  okB.textContent = ok; okB.className = "dbtn " + (type === "danger" ? "danger" : "primary");
+  caB.textContent = cancel || ""; caB.hidden = !cancel;
+  d.showModal(); okB.focus();
+  return new Promise(res => {
+    const done = v => { okB.onclick = caB.onclick = d.onclose = d.onclick = null; d.close(); res(v); };
+    okB.onclick = () => done(true);
+    caB.onclick = () => done(false);
+    d.onclose = () => done(false);              // Esc
+    d.onclick = e => { if (e.target === d) done(false); };
+  });
+}
+const notify  = (title, text, type="info") => ask({title, text, type});
+const confirmBox = (title, text, opts={}) => ask({title, text, type:"warn", ok:"Confirm", cancel:"Cancel", ...opts});
+
 /* ---------- Server (Neon Postgres via /api/rpc) ---------- */
 async function api(action, body = {}, quiet = false){
   let r, j = {};
   try {
     r = await fetch("/api/rpc", {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({action, token:session.token, ...body})});
     j = await r.json().catch(() => ({}));
-  } catch { if (!quiet) alert("Can't reach the server. Check your connection."); throw new Error("network"); }
+  } catch { if (!quiet) notify("Connection problem","Can't reach the server. Check your connection.","error"); throw new Error("network"); }
   if (!r.ok) {
-    if (r.status === 401 && session.token && action !== "login") { session = GUEST; localStorage.removeItem("tv_session"); if (!quiet) alert("Your session expired. Please log in again."); refresh(); }
-    else if (!quiet) alert(j.error || "Something went wrong");
+    if (r.status === 401 && session.token && action !== "login") { session = GUEST; localStorage.removeItem("tv_session"); if (!quiet) notify("Session expired","Please log in again.","warn"); refresh(); }
+    else if (!quiet) notify("Something went wrong", j.error || "Please try again.","error");
     throw new Error(j.error || "error");
   }
   return j;
@@ -212,11 +242,15 @@ document.addEventListener("click", e => {
     $("#p-save").textContent="Save changes"; $("#p-cancel").hidden=false; scrollTo(0,0);
   }
   if (d.disc && can("manageProducts")) openDiscount(byId(d.disc));
-  if (d.delp && can("manageProducts") && confirm("Delete this product?")) {
-    delete cart[d.delp]; saveAll(); act("deleteProduct", {id:+d.delp});
+  if (d.delp && can("manageProducts")) {
+    const id = d.delp, p = byId(id);
+    confirmBox("Delete this product?", p ? `${p.brand} ${p.model} will be removed for everyone.` : "", {type:"danger", ok:"Delete"})
+      .then(y => { if (y) { delete cart[id]; saveAll(); act("deleteProduct", {id:+id}); } });
   }
-  if (d.delu && can("manageUsers") && confirm(`Delete user ${d.delu}?`)) {
-    act("deleteUser", {name:d.delu});
+  if (d.delu && can("manageUsers")) {
+    const n = d.delu;
+    confirmBox(`Delete user "${n}"?`, "They will no longer be able to log in.", {type:"danger", ok:"Delete"})
+      .then(y => { if (y) act("deleteUser", {name:n}); });
   }
 });
 $("#search").addEventListener("input", renderProducts);
@@ -236,25 +270,25 @@ $("#logout").addEventListener("click", () => {
 });
 
 $("#checkout").addEventListener("click", async () => {
-  if (!cartIds().length) return alert("Cart is empty");
+  if (!cartIds().length) return notify("Cart is empty","Add a TV to the cart first.","warn");
   const lines = cartIds().map(id => ({id:+id, qty:cart[id]}));
   const btn = $("#checkout"); btn.disabled = true;
   try {
     if (!can("sell")) {                                   // customer: place an order for staff to confirm
       if (!can("buy")) return;
       const name = $("#customer").value.trim(), phone = $("#phone").value.trim();
-      if (!name || !phone) return alert("Please enter your name and phone number");
+      if (!name || !phone) return notify("Details needed","Please enter your name and phone number.","warn");
       await api("addOrder", {name, phone, lines});
       cart = {}; $("#customer").value = ""; $("#phone").value = "";
-      saveAll(); await refresh(); return alert("Order placed ✔ Our staff will contact you soon.");
+      saveAll(); await refresh(); return notify("Order placed","Our staff will contact you soon.","success");
     }
     await api("addSale", {lines, discount:$("#discount").value, customer:$("#customer").value.trim()});
     cart = {}; $("#discount").value = 0; $("#customer").value = "";
-    saveAll(); await refresh(); alert("Sale completed ✔");
+    saveAll(); await refresh(); notify("Sale completed","The sale was recorded.","success");
   } catch {} finally { btn.disabled = false; }
 });
 $("#clear-sales").addEventListener("click", () => {
-  if (can("clearSales") && confirm("Clear all sales history?")) act("clearSales");
+  if (can("clearSales")) confirmBox("Clear all sales history?", "This permanently removes every sale record for all accounts.", {type:"danger", ok:"Clear history"}).then(y => { if (y) act("clearSales"); });
 });
 
 function resetPForm(){ editId=null; $("#p-form").reset(); $("#p-save").textContent="Add product"; $("#p-cancel").hidden=true; }
@@ -289,7 +323,7 @@ function renderOrders(){
 document.addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || !can("viewOrders")) return;
   if (b.dataset.confirm) act("confirmOrder", {id:+b.dataset.confirm});
-  if (b.dataset.cancel && confirm("Cancel this order?")) act("cancelOrder", {id:+b.dataset.cancel});
+  if (b.dataset.cancel) { const id = +b.dataset.cancel; confirmBox("Cancel this order?", "The customer's order will be removed.", {type:"danger", ok:"Cancel order", cancel:"Keep"}).then(y => { if (y) act("cancelOrder", {id}); }); }
 });
 
 show("shop");
@@ -331,21 +365,21 @@ $("#disc-remove").addEventListener("click", () => { act("setDiscount", {id:discP
 $("#disc-form").addEventListener("submit", () => { act("setDiscount", {id:discP.id, discount:clampVal(dIn.value), dtype:dType}); });
 dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
 
-$("#upload-local").addEventListener("click", () => {
+$("#upload-local").addEventListener("click", async () => {
   if (session.role !== "admin") return;
   const lp = load("tv_products", null);
-  if (!lp || !lp.length) return alert("This browser has no local data to upload.");
-  if (!confirm(`Upload ${lp.length} products and ${load("tv_sales", []).length} sales from this browser?\n\nThis REPLACES the products, sales and pending orders currently in the shared database.`)) return;
+  if (!lp || !lp.length) return notify("Nothing to upload","This browser has no local data to upload.","info");
+  if (!await confirmBox("Upload this device's data?", `${lp.length} products and ${load("tv_sales", []).length} sales from this browser will be uploaded.\n\nThis REPLACES the products, sales and pending orders currently in the shared database.`, {ok:"Upload & replace"})) return;
   api("migrate", {products:lp, sales:load("tv_sales", []), orders:load("tv_orders", []), force:true})
-    .then(() => { localStorage.setItem("tv_migrated", "1"); alert("Uploaded ✔ All devices now show this data."); refresh(); }, () => {});
+    .then(() => { localStorage.setItem("tv_migrated", "1"); notify("Upload complete","All devices now show this data.","success"); refresh(); }, () => {});
 });
 
 /* ---------- One-time import of this browser's old local data (admin only) ---------- */
-function offerMigration(){
+async function offerMigration(){
   if (session.role !== "admin" || localStorage.getItem("tv_migrated")) return;
   const lp = load("tv_products", null);
   if (!lp || !lp.length) return;
-  if (!confirm("This browser has product and sales data from before the shared database.\n\nUpload it now so every account sees it? (Replaces the default product list.)")) return;
+  if (!await confirmBox("Upload this device's data?", "This browser has product and sales data from before the shared database.\n\nUpload it now so every account sees it? (Replaces the default product list.)", {type:"info", ok:"Upload", cancel:"Not now"})) return;
   api("migrate", {products:lp, sales:load("tv_sales", []), orders:load("tv_orders", [])})
-    .then(() => { localStorage.setItem("tv_migrated", "1"); alert("Uploaded ✔"); refresh(); }, () => {});
+    .then(() => { localStorage.setItem("tv_migrated", "1"); notify("Upload complete","Every account now sees this data.","success"); refresh(); }, () => {});
 }
