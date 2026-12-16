@@ -1,0 +1,122 @@
+[
+  {
+    "id": 10,
+    "brand": "STV",
+    "model": "STV Smart TV 32\"",
+    "size": 32,
+    "price": 125,
+    "discount": 0,
+    "dtype": null,
+    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB (Android TV · WiFi · HDMI/USB)"
+  },
+  {
+    "id": 11,
+    "brand": "STV",
+    "model": "STV Smart TV 43\"",
+    "size": 43,
+    "price": 180,
+    "discount": 0,
+    "dtype": null,
+    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB (Android TV · WiFi · HDMI/USB)"
+  },
+  {
+    "id": 12,
+    "brand": "STV",
+    "model": "STV Smart TV 46\"",
+    "size": 46,
+    "price": 220,
+    "discount": 0,
+    "dtype": null,
+    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB (Android TV · WiFi · HDMI/USB)"
+  },
+  {
+    "id": 13,
+    "brand": "STV",
+    "model": "STV Smart TV 55\"",
+    "size": 55,
+    "price": 285,
+    "discount": 0,
+    "dtype": null,
+    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB (Android TV · WiFi · HDMI/USB)"
+  },
+  {
+    "id": 14,
+    "brand": "Toshiba",
+    "model": "Toshiba 55\" 4K UHD Google TV C350LP",
+    "size": 55,
+    "price": 400,
+    "discount": 0,
+    "dtype": null,
+    "description": "រូបភាព 4K · Dolby Vision និង Atmos · Google TV · បញ្ជាដោយសំឡេង (4K UHD · Dolby Vision & Atmos · Google TV · Voice control)"
+  },
+  {
+    "id": 15,
+    "brand": "STV",
+    "model": "STV Smart TV 60\"",
+    "size": 60,
+    "price": 320,
+    "discount": 0,
+    "dtype": null,
+    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB · ប៊្លូធូស (Android TV · WiFi · HDMI/USB · Bluetooth)"
+  },
+  {
+    "id": 16,
+    "brand": "Samsung",
+    "model": "Samsung 65\" Crystal UHD U8000F",
+    "size": 65,
+    "price": 590,
+    "discount": 0,
+    "dtype": null,
+    "description": "រូបភាពច្បាស់ 4K · ទូរទស្សន៍ឆ្លាតវៃ (Crystal UHD 4K · Smart TV)"
+  },
+  {
+    "id": 17,
+    "brand": "Samsung",
+    "model": "Samsung 65\" QLED 4K Q7F",
+    "size": 65,
+    "price": 670,
+    "discount": 0,
+    "dtype": null,
+    "description": "អេក្រង់ QLED · រូបភាពច្បាស់ 4K · ទូរទស្សន៍ឆ្លាតវៃ (QLED · 4K UHD · Smart TV)"
+  },
+  {
+    "id": 18,
+    "brand": "STV",
+    "model": "STV Smart TV 75\"",
+    "size": 75,
+    "price": 450,
+    "discount": 0,
+    "dtype": null,
+    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB · ប៊្លូធូស (Android TV · WiFi · HDMI/USB · Bluetooth)"
+  },
+  {
+    "id": 19,
+    "brand": "Toshiba",
+    "model": "Toshiba 75\" 4K UHD Google TV C350LP",
+    "size": 75,
+    "price": 1020,
+    "discount": 200,
+    "dtype": "$",
+    "description": "រូបភាព 4K · Dolby Vision និង Atmos · Google TV · បញ្ជាដោយសំឡេង (4K UHD · Dolby Vision & Atmos · Google TV · Voice control)"
+  },
+  {
+    "id": 20,
+    "brand": "STV",
+    "model": "STV Smart TV 80\"",
+    "size": 80,
+    "price": 525,
+    "discount": 0,
+    "dtype": null,
+    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB · ប៊្លូធូស (Android TV · WiFi · HDMI/USB · Bluetooth)"
+  },
+  {
+    "id": 21,
+    "brand": "STV",
+    "model": "STV Smart TV 90\"",
+    "size": 90,
+    "price": 669,
+    "discount": 0,
+    "dtype": null,
+    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB · ប៊្លូធូស (Android TV · WiFi · HDMI/USB · Bluetooth)"
+  }
+]
