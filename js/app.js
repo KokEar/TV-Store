@@ -493,7 +493,7 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
 /* ---------- Promo popup: hot deals, opens 3s after the site loads (customers, once per visit) ---------- */
 (() => {
   const dlg = document.getElementById("promo-dlg"); if (!dlg) return;
-  const track = $("#promo-track"), dots = $("#promo-dots"), bar = $("#promo-bar"), AUTO = 3500;
+  const track = $("#promo-track"), dots = $("#promo-dots"), bar = $("#promo-bar"), AUTO = 2500;
   let idx = 0, timer = 0, items = [];
   const saved = p => { const v = curV(p); return (v ? v.price : p.price) - unit(p, v); };
   function go(i, smooth = true){ idx = (i + items.length) % items.length;
@@ -535,5 +535,5 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
   // 3 seconds after load, as soon as products are in
   if (session.role !== "customer") return;
   const start = Date.now();
-  (function wait(){ if (loading) return setTimeout(wait, 300); setTimeout(open, Math.max(0, 3000 - (Date.now() - start))); })();
+  (function wait(){ if (loading) return setTimeout(wait, 300); setTimeout(open, Math.max(0, 2000 - (Date.now() - start))); })();
 })();
