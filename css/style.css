@@ -438,3 +438,7 @@ input:focus,select:focus{border-color:var(--acc)}
 @media(max-width:800px){.sf-grid{grid-template-columns:1fr 1fr;gap:28px 0}.sf-bot{grid-template-columns:1fr;gap:8px;padding-top:20px}}
 @media(max-width:480px){.sf-grid{grid-template-columns:1fr}.sitefoot{padding:32px 16px 20px}}
 .sitefoot a{color:inherit;text-decoration:none}.sitefoot a:hover{color:var(--acc);text-decoration:underline}
+
+/* cart thumbnail: keep image inside its 84px box */
+.pic.sm{position:relative;overflow:hidden;align-self:flex-start}
+.pic.sm img{position:absolute;inset:0;width:100%;height:100%;box-sizing:border-box;object-fit:contain}
