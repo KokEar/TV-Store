@@ -355,3 +355,59 @@ input:focus,select:focus{border-color:var(--acc)}
 .pcard .tg:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,#0000 30%,#fff5 50%,#0000 70%);transform:translateX(-100%);animation:shine 3.5s infinite}
 @keyframes shine{60%,100%{transform:translateX(100%)}}
 @media(prefers-reduced-motion:reduce){.pcard .tg:after{animation:none}}
+
+/* promo popup: hot deals */
+.promo{border:0;padding:0;margin:auto;width:min(92vw,380px);max-height:90dvh;overflow:hidden;border-radius:28px;color:#fff;
+  background:radial-gradient(120% 80% at 50% -10%,#ff7a3d 0%,#f04e23 28%,#7a1d3a 62%,#1a1033 100%);
+  box-shadow:0 0 0 1px rgba(255,255,255,.18) inset,0 30px 80px rgba(240,78,35,.45),0 10px 30px rgba(0,0,0,.5);
+  animation:ppop .7s cubic-bezier(.2,1.3,.3,1) both;position:fixed}
+.promo::backdrop{background:rgba(10,6,24,.6);backdrop-filter:blur(6px);animation:pfade .4s both}
+.promo.out{animation:pout .2s ease-in both}.promo.out::backdrop{animation:pfade .2s reverse both}
+.pglow{position:absolute;inset:-40%;background:conic-gradient(from 0deg,transparent,rgba(255,200,80,.35),transparent 30%,rgba(255,80,160,.25),transparent 60%);animation:pspin 9s linear infinite;pointer-events:none}
+.promo>*{position:relative}.promo>.pglow,.promo>.pclose{position:absolute}
+.pclose{position:absolute;top:12px;right:12px;z-index:3;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font-size:22px;line-height:1;cursor:pointer;backdrop-filter:blur(6px)}
+.pclose:hover{background:rgba(255,255,255,.3)}
+.phead{display:flex;align-items:center;gap:10px;padding:20px 54px 6px 20px}
+.pfire{font-size:34px;animation:pflame 1s ease-in-out infinite alternate;filter:drop-shadow(0 0 12px #ffb02e)}
+.phead small{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
+.phead h2{margin:0;font-size:24px;line-height:1.15;font-weight:800}
+.ptrack{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior:contain}
+.ptrack::-webkit-scrollbar{display:none}
+.pslide{flex:0 0 100%;scroll-snap-align:center;padding:10px 20px 6px;text-align:center}
+.ppic{position:relative;height:170px;border-radius:20px;background:rgba(255,255,255,.95);display:grid;place-items:center;overflow:hidden;box-shadow:0 12px 30px rgba(0,0,0,.35);animation:pfloat 3.2s ease-in-out infinite}
+.ppic img{max-width:90%;max-height:90%;object-fit:contain}
+.ppic .tv{transform:scale(.9)}
+.pbadge{position:absolute;top:10px;left:10px;z-index:2;background:linear-gradient(135deg,#ffd23f,#ff7a00);color:#2a1200;font-weight:900;font-size:22px;line-height:1;padding:8px 11px;border-radius:14px;transform:rotate(-6deg);box-shadow:0 6px 16px rgba(255,122,0,.5);animation:ppulse 1.4s ease-in-out infinite}
+.pbadge small{font-size:13px}
+.pbrand{display:block;margin-top:12px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+.pslide h3{margin:2px 0 8px;font-size:18px;font-weight:700;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pprice{display:flex;align-items:baseline;justify-content:center;gap:10px;flex-wrap:wrap}
+.pprice s{opacity:.65;font-size:15px}.pprice b{font-size:34px;font-weight:900;color:#ffe08a;text-shadow:0 0 22px rgba(255,200,80,.6)}
+.pprice em{font-style:normal;font-size:12px;font-weight:700;background:rgba(255,255,255,.18);padding:3px 9px;border-radius:99px}
+.padd{margin-top:12px;display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);color:#fff;font:inherit;font-weight:600;padding:9px 16px;border-radius:99px;cursor:pointer;transition:.2s}
+.padd svg{width:18px;height:18px}.padd:hover{background:rgba(255,255,255,.24)}
+.padd.done{background:#22c55e;border-color:#22c55e}
+.pdots{display:flex;justify-content:center;gap:6px;margin:10px 0 2px}.pdots[hidden]{display:none}
+.pdots i{width:7px;height:7px;border-radius:99px;background:rgba(255,255,255,.35);transition:.3s}.pdots i.on{width:22px;background:#ffe08a}
+.pcta{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 40px);margin:12px 20px 18px;border:0;border-radius:16px;padding:14px;font:inherit;font-weight:800;font-size:16px;color:#2a1200;background:linear-gradient(90deg,#ffd23f,#ffb02e,#ffd23f);background-size:200% 100%;cursor:pointer;box-shadow:0 8px 24px rgba(255,176,46,.45);animation:pshine 2.4s linear infinite}
+.pcta i{width:8px;height:8px;border-top:3px solid currentColor;border-right:3px solid currentColor;transform:rotate(45deg);transition:transform .2s}
+.pcta:hover i{transform:rotate(45deg) translate(3px,-3px)}
+.pbar{height:3px;background:rgba(255,255,255,.15)}.pbar b{display:block;height:100%;width:100%;background:#ffe08a;transform-origin:left;transform:scaleX(0)}
+@keyframes ppop{from{opacity:0;transform:translateY(40px) scale(.7) rotate(-4deg)}to{opacity:1;transform:none}}
+@keyframes pout{to{opacity:0;transform:translateY(20px) scale(.9)}}
+@keyframes pfade{from{opacity:0}}
+@keyframes pspin{to{transform:rotate(360deg)}}
+@keyframes pflame{to{transform:scale(1.18) rotate(6deg)}}
+@keyframes pfloat{50%{transform:translateY(-5px)}}
+@keyframes ppulse{50%{transform:rotate(-6deg) scale(1.1)}}
+@keyframes pshine{to{background-position:-200% 0}}
+@keyframes pbar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.promo,.promo *{animation:none!important}}
+/* TV frame around the photo in the promo popup */
+.promo .ppic:has(.ptv){background:radial-gradient(circle at 50% 40%,#fff,#e4e7ee 80%)}
+.ptv{display:flex;flex-direction:column;align-items:center;width:84%;height:92%;justify-content:center}
+.pscr{position:relative;width:100%;flex:1;min-height:0;border-radius:8px;background:#0b0b0f;padding:5px 5px 7px;box-shadow:0 0 0 1px #3a3a44,0 10px 22px rgba(0,0,0,.4);overflow:hidden}
+.pscr img{width:100%;height:100%;object-fit:cover;border-radius:4px;display:block;max-width:none;max-height:none}
+.pscr::after{content:"";position:absolute;inset:5px 5px 7px;border-radius:4px;background:linear-gradient(115deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,0) 38%);pointer-events:none}
+.pstand{display:block;width:34%;height:8px;margin-top:-1px;background:linear-gradient(#3a3a44,#15151a);clip-path:polygon(18% 0,82% 0,100% 100%,0 100%);position:relative}
+.pstand::after{content:"";position:absolute;left:-30%;right:-30%;bottom:-3px;height:3px;border-radius:3px;background:#15151a}

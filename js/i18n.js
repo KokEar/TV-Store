@@ -1,6 +1,7 @@
 /* ---------- Language (English / Khmer) ---------- */
 const I18N = {
   en: {
+    "promo_kicker":"Limited time","promo_title":"Hot Deals","promo_cta":"Shop all deals","promo_add":"Add to cart","promo_added":"Added ✓","promo_save":"Save {amt}","close":"Close",
     "t.login":"Staff Login","t.shop":"TV Store","t.cart":"Your Cart","t.sales":"Sales History","t.products":"Manage Products","t.users":"Manage Users","t.orders":"Customer Orders",
     "k.tv":"TV","inch":"Inch","from":"From","var_title":"Price by TV size","var_hint":"Optional. Add a price for each TV size (e.g. wall mount 32\" = $8, 50-60\" = $15). Use a single size or a range like 50-60. Customers pick the inch to see the price.","add_size":"+ Add size","k.acc":"Accessory","no_acc":"No accessories yet","tab.shop":"Home","tab.catalog":"Accessories","tab.cart":"Cart","tab.orders":"Orders","tab.sales":"Sales","tab.products":"Products","tab.users":"Users",
     "welcome":"Welcome, browse & buy","role.admin":"admin","role.manager":"manager","role.cashier":"cashier",
@@ -39,6 +40,7 @@ const I18N = {
     "tg_msg":"Hello, I'm interested in {name} ({price})",
   },
   km: {
+    "promo_kicker":"ពេលវេលាកំណត់","promo_title":"ទូរទស្សន៍បញ្ចុះតម្លៃ","promo_cta":"មើលការបញ្ចុះតម្លៃទាំងអស់","promo_add":"ដាក់ក្នុងកន្ត្រក","promo_added":"បានដាក់ ✓","promo_save":"សន្សំ {amt}","close":"បិទ",
     "t.login":"ចូលគណនីបុគ្គលិក","t.shop":"ហាងទូរទស្សន៍","t.cart":"កន្ត្រករបស់អ្នក","t.sales":"ប្រវត្តិលក់","t.products":"គ្រប់គ្រងផលិតផល","t.users":"គ្រប់គ្រងអ្នកប្រើ","t.orders":"ការបញ្ជាទិញរបស់អតិថិជន",
     "k.tv":"ទូរទស្សន៍","inch":"អ៊ីញ","from":"ចាប់ពី","var_title":"តម្លៃតាមទំហំទូរទស្សន៍","var_hint":"ស្រេចចិត្ត។ បន្ថែមតម្លៃសម្រាប់ទំហំនីមួយៗ (ឧ. ជើងព្យួរ 32\" = $8, 50-60\" = $15)។ អាចប្រើទំហំតែមួយ ឬចន្លោះដូច 50-60។ អតិថិជនជ្រើសអ៊ីញដើម្បីមើលតម្លៃ។","add_size":"+ បន្ថែមទំហំ","k.acc":"គ្រឿងបន្ថែម","no_acc":"មិនទាន់មានគ្រឿងបន្ថែមទេ","tab.shop":"ទំព័រដើម","tab.catalog":"គ្រឿងបន្ថែម","tab.cart":"កន្ត្រក","tab.orders":"បញ្ជាទិញ","tab.sales":"ការលក់","tab.products":"ផលិតផល","tab.users":"អ្នកប្រើ",
     "welcome":"សូមស្វាគមន៍ មើល និងទិញ","role.admin":"អ្នកគ្រប់គ្រងធំ","role.manager":"អ្នកគ្រប់គ្រង","role.cashier":"អ្នកគិតលុយ",

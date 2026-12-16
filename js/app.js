@@ -489,3 +489,51 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
     if (!hold && max > 0 && !el.hidden) { pos += dir * 0.6; if (pos >= max) { pos = max; dir = -1; } else if (pos <= 0) { pos = 0; dir = 1; } el.scrollLeft = pos; }
     requestAnimationFrame(tick); })();
 })();
+
+/* ---------- Promo popup: hot deals, opens 3s after the site loads (customers, once per visit) ---------- */
+(() => {
+  const dlg = document.getElementById("promo-dlg"); if (!dlg) return;
+  const track = $("#promo-track"), dots = $("#promo-dots"), bar = $("#promo-bar"), AUTO = 3500;
+  let idx = 0, timer = 0, items = [];
+  const saved = p => { const v = curV(p); return (v ? v.price : p.price) - unit(p, v); };
+  function go(i, smooth = true){ idx = (i + items.length) % items.length;
+    track.scrollTo({left: idx * track.clientWidth, behavior: smooth ? "smooth" : "auto"}); mark(); }
+  const mark = () => [...dots.children].forEach((d, i) => d.classList.toggle("on", i === idx));
+  function run(){ clearInterval(timer); bar.style.animation = "none"; void bar.offsetWidth;
+    if (items.length < 2) return; bar.style.animation = `pbar ${AUTO}ms linear infinite`;
+    timer = setInterval(() => go(idx + 1), AUTO); }
+  function fill(){
+    items = products.filter(p => p.discount > 0 && saved(p) > 0).sort((a,b) => saved(b)/(b.price||1) - saved(a)/(a.price||1)).slice(0, 8);
+    track.innerHTML = items.map(p => { const v = curV(p), pct = Math.round(saved(p) / (v ? v.price : p.price) * 100); return `
+      <article class="pslide">
+        <div class="ppic"><span class="pbadge">-${pct}<small>%</small></span>${p.image && p.kind!=="accessory" ? `<div class="ptv"><div class="pscr"><img src="${esc(p.image)}" alt="${esc(p.brand+" "+p.model)}"></div><i class="pstand"></i></div>` : picInner(p)}</div>
+        <small class="pbrand">${esc(p.brand)}${p.kind!=="accessory" && p.size ? " · "+esc(String(v ? v.size : p.size))+'"' : ""}</small>
+        <h3>${esc(p.model)}</h3>
+        <div class="pprice"><s>${money(v ? v.price : p.price)}</s><b>${money(unit(p, v))}</b><em>${t("promo_save",{amt:money(saved(p))})}</em></div>
+        ${can("sell")||can("buy") ? `<button type="button" class="padd" data-padd="${p.id}">${CART_ICON}<span>${t("promo_add")}</span></button>` : ""}
+      </article>`; }).join("");
+    dots.innerHTML = items.map((_, i) => `<i></i>`).join(""); dots.hidden = items.length < 2;
+  }
+  function open(){
+    if (dlg.open || document.querySelector("dialog[open]") || current !== "shop") return;
+    fill(); if (!items.length) return;
+    sessionStorage.setItem("tv_promo", "1"); idx = 0; dlg.showModal(); track.scrollLeft = 0; mark(); run();
+  }
+  const close = () => { clearInterval(timer); dlg.classList.add("out"); setTimeout(() => { dlg.close(); dlg.classList.remove("out"); }, 200); };
+  $("#promo-close").addEventListener("click", close);
+  $("#promo-cta").addEventListener("click", () => { close(); document.getElementById("products").scrollIntoView({behavior:"smooth"}); });
+  dlg.addEventListener("click", e => {
+    if (e.target === dlg) return close();
+    const b = e.target.closest("[data-padd]"); if (!b) return;
+    const p = byId(b.dataset.padd); cart[keyOf(p)] = (cart[keyOf(p)]||0) + 1; saveAll();
+    b.classList.add("done"); b.querySelector("span").textContent = t("promo_added"); updateBadge();
+  });
+  dlg.addEventListener("cancel", () => clearInterval(timer));
+  dlg.addEventListener("close", () => { clearInterval(timer); render(); });
+  track.addEventListener("scroll", () => { const i = Math.round(track.scrollLeft / track.clientWidth); if (i !== idx && i >= 0 && i < items.length) { idx = i; mark(); } }, {passive:true});
+  ["pointerdown","wheel"].forEach(ev => track.addEventListener(ev, () => { clearInterval(timer); bar.style.animation = "none"; }, {passive:true}));
+  // 3 seconds after load, as soon as products are in
+  if (session.role !== "customer" || sessionStorage.getItem("tv_promo")) return;
+  const start = Date.now();
+  (function wait(){ if (loading) return setTimeout(wait, 300); setTimeout(open, Math.max(0, 3000 - (Date.now() - start))); })();
+})();
