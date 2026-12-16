@@ -411,3 +411,10 @@ input:focus,select:focus{border-color:var(--acc)}
 .pscr::after{content:"";position:absolute;inset:5px 5px 7px;border-radius:4px;background:linear-gradient(115deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,0) 38%);pointer-events:none}
 .pstand{display:block;width:34%;height:8px;margin-top:-1px;background:linear-gradient(#3a3a44,#15151a);clip-path:polygon(18% 0,82% 0,100% 100%,0 100%);position:relative}
 .pstand::after{content:"";position:absolute;left:-30%;right:-30%;bottom:-3px;height:3px;border-radius:3px;background:#15151a}
+/* promo TV: keep screen in the photo's real 16:9 shape, show full stand */
+.promo .ppic:has(.ptv){height:200px;align-items:end}
+.promo .ptv{width:82%;height:auto;margin-bottom:8px}
+.promo .pscr{flex:none;aspect-ratio:700/403;padding:4px;border-radius:7px}
+.promo .pscr::after{inset:4px}
+.promo .pstand{height:10px;width:30%}
+.promo .ppic:has(.ptv) .pbadge{top:8px;left:8px;font-size:18px;padding:6px 9px}
