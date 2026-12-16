@@ -22,7 +22,7 @@ const can = p => !!session && (PERMS[session.role] || []).includes(p);
 /* ---------- State ---------- */
 let users = [], products = [], sales = [], orders = [], loading = true;
 let cart = load("tv_cart", {});
-let brand = "All", editId = null, current = "shop";
+let mode = "tv", brand = "All", editId = null, current = "shop";
 const saveAll = () => store("tv_cart", cart);       // only the cart lives in the browser; everything else is in the shared database
 
 /* ---------- Message / confirm dialog ---------- */
@@ -93,35 +93,44 @@ setInterval(async () => {
 const act = (action, body) => api(action, body).then(refresh, () => {});
 
 const byId = id => products.find(p => p.id == id);
-const cartIds = () => Object.keys(cart).filter(byId);
+// Accessories can have a price per TV size (p.variants = [{size, price}]); such cart lines are keyed "id@size"
+const hasV = p => !!(p.variants && p.variants.length);
+const sizeSel = {};                                        // product id -> size picked on its card
+const curV = p => hasV(p) ? (p.variants.find(v => String(v.size) === String(sizeSel[p.id])) || p.variants[0]) : null;
+const keyOf = p => hasV(p) ? p.id + "@" + curV(p).size : String(p.id);
+const lineOf = k => { const [id, s] = k.split("@"), p = byId(id); return p ? {p, v: s != null ? (p.variants||[]).find(x => String(x.size) === s) || null : null} : null; };
+const cartIds = () => Object.keys(cart).filter(k => { const l = lineOf(k); return l && (!hasV(l.p) || l.v); });
 // effective price after the product's discount: p.discount is a percent (0-100) or, when p.dtype==="$", a dollar amount
 const eff = p => Math.round((p.dtype==="$" ? Math.max(0, p.price - (p.discount||0)) : p.price * (1 - (p.discount||0)/100)) * 100) / 100;
 const discLabel = p => p.dtype==="$" ? `-${money(p.discount)}` : `-${p.discount}%`;
-const subtotal = () => cartIds().reduce((s,id) => s + eff(byId(id)) * cart[id], 0);
+const unit = (p, v) => eff(v ? {...p, price:v.price} : p);
+const subtotal = () => cartIds().reduce((s,k) => { const l = lineOf(k); return s + unit(l.p, l.v) * cart[k]; }, 0);
 
 /* ---------- Tabs ---------- */
 const ICON = {
   shop:'<path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/>',
+  catalog:'<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
   cart:'<path d="M3 4h2l2.4 11h10.2L20 7H6.2M9 20.5v.01M17 20.5v.01"/>',
   sales:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/>',
   products:'<path d="M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10"/>',
   orders:'<path d="M9 4h6l1 2h3v15H5V6h3zM9 12h6M9 16h4"/>',
   users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3-6 6.5-6s6 2 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .6 3.3 2.4 3.5 6"/>'};
 function tabs(){
-  const list = [{v:"shop"},{v:"cart",p:can("sell")?"sell":"buy"},
+  const list = [{v:"shop"},
     {v:"orders",p:"viewOrders"},
     {v:"sales",p:can("viewSales")?"viewSales":"viewOwnSales"},
-    {v:"products",p:"manageProducts"},{v:"users",p:"manageUsers"}];
+    {v:"products",p:"manageProducts"},{v:"users",p:"manageUsers"},{v:"catalog"}];
   return list.filter(x => !x.p || can(x.p));
 }
 function renderTabbar(){
   const bar = $("#tabbar");
   bar.hidden = current==="login";
   bar.innerHTML = tabs().map(tb =>
-    `<button data-view="${tb.v}" class="${tb.v===current?"active":""}"><svg viewBox="0 0 24 24">${ICON[tb.v]}</svg><small>${t("tab."+tb.v)}</small>${tb.v==="cart"?'<i id="badge" hidden>0</i>':""}</button>`).join("");
+    `<button data-view="${tb.v}" class="${(tb.v==="catalog" ? current==="shop"&&mode==="acc" : tb.v==="shop" ? current==="shop"&&mode==="tv" : tb.v===current)?"active":""}"><svg viewBox="0 0 24 24">${ICON[tb.v]}</svg><small>${t("tab."+tb.v)}</small></button>`).join("");
 }
 function show(v){
-  if (v !== "login" && !tabs().some(x => x.v === v)) v = "shop";   // permission guard
+  if (v !== "login" && v !== "cart" && !tabs().some(x => x.v === v)) v = "shop";
+  if (v === "cart" && !(can("sell")||can("buy"))) v = "shop";   // permission guard
   current = v;
   document.querySelectorAll(".view").forEach(x => x.classList.remove("active"));
   $("#view-"+v).classList.add("active");
@@ -131,6 +140,8 @@ function show(v){
   $("#avatar").hidden = !staff; if (staff) $("#avatar").textContent = session.name[0].toUpperCase();
   $("#logout").hidden = !staff;
   $("#login-btn").hidden = staff || v==="login";
+  $("#cart-btn").hidden = v==="login" || !(can("sell")||can("buy"));
+  $("#cart-btn").classList.toggle("on", v==="cart");
   renderTabbar(); render();
 }
 
@@ -148,54 +159,56 @@ function updateBadge(){
   const n = cartIds().reduce((a,id)=>a+cart[id],0), b = $("#badge");
   if (b) { b.textContent = n; b.hidden = !n; }
 }
+const isMode = p => (mode==="acc") === (p.kind==="accessory");
 function renderChips(){
-  const bs = ["All", ...new Set(products.map(p => p.brand))];
+  const bs = ["All", ...new Set(products.filter(isMode).map(p => p.brand))];
   $("#chips").innerHTML = bs.map(b => `<button class="chip ${b===brand?"on":""}" data-b="${esc(b)}">${esc(b)}</button>`).join("");
 }
 const TG_ICON = '<svg viewBox="0 0 24 24"><path d="M21.5 4.2 2.9 11.4c-1.3.5-1.2 1.2-.2 1.5l4.8 1.5 1.8 5.6c.2.6.1.8.7.8.5 0 .7-.2 1-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.8c.3-1.2-.5-1.8-1.4-1.3zM8.3 13.6l9.4-5.9c.4-.3.8-.1.5.2l-7.8 7-.3 3.3z"/></svg>';
 const CART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.4a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 7H6"/><path d="M13 8.5v5M10.5 11h5"/></svg>';
 function tgLink(p){
-  const msg = t("tg_msg", {name:p.brand+" "+p.model, price:money(eff(p))});
+  const v = curV(p), msg = t("tg_msg", {name:p.brand+" "+p.model+(v ? ` (${v.size}")` : ""), price:money(unit(p, v))});
   return (typeof TELEGRAM_USER === "string" && TELEGRAM_USER)
     ? `https://t.me/${encodeURIComponent(TELEGRAM_USER)}?text=${encodeURIComponent(msg)}`
     : `https://t.me/share/url?url=${encodeURIComponent(location.href)}&text=${encodeURIComponent(msg)}`;
 }
 const picInner = p => p.image ? `<img src="${esc(p.image)}" alt="${esc(p.brand+" "+p.model)}" loading="lazy">` : '<div class="tv"><div class="screen"></div></div>';
 function tags(p){
-  const t=[p.size+'"']; (p.model.match(/OLED|QLED|ULED|UHD|4K|HD|Smart|Google TV/gi)||[]).forEach(x=>{ if(!t.includes(x)) t.push(x); });
+  const t=p.kind==="accessory" ? [] : [p.size+'"']; (p.model.match(/OLED|QLED|ULED|UHD|4K|HD|Smart|Google TV/gi)||[]).forEach(x=>{ if(!t.includes(x)) t.push(x); });
   return t.slice(0,4).map(x=>`<span class="tag">${esc(x)}</span>`).join("");
 }
 function renderProducts(){
   const q = $("#search").value.toLowerCase();
-  const list = products.filter(p => (brand==="All"||p.brand===brand) && (p.brand+" "+p.model).toLowerCase().includes(q));
-  $("#products").innerHTML = list.map(p => { const n = cart[p.id]||0; return `
+  const list = products.filter(p => isMode(p) && (brand==="All"||p.brand===brand) && (p.brand+" "+p.model).toLowerCase().includes(q));
+  $("#products").innerHTML = list.map(p => { const v = curV(p), k = keyOf(p), n = cart[k]||0; return `
     <article class="item pcard">
       <div class="pic">${p.discount ? `<span class="off badge">${discLabel(p)}</span>` : ""}${picInner(p)}
-        ${n ? `<div class="qty corner"><button data-dec="${p.id}">−</button><b>${n}</b><button data-add="${p.id}">+</button></div>`
-            : `<button class="add corner" data-add="${p.id}" aria-label="${t("add_cart")}" title="${t("add_cart")}">${CART_ICON}</button>`}
+        ${n ? `<div class="qty corner"><button data-dec="${k}">−</button><b>${n}</b><button data-add="${k}">+</button></div>`
+            : `<button class="add corner" data-add="${k}" aria-label="${t("add_cart")}" title="${t("add_cart")}">${CART_ICON}</button>`}
       </div>
       <div class="info">
         <small class="brand">${esc(p.brand)}</small>
         <h3>${esc(p.model)}</h3>
+        ${v ? `<select class="vsel" data-sel="${p.id}" aria-label="${t("inch")}">${p.variants.map(x => `<option value="${x.size}"${String(x.size)===String(v.size)?" selected":""}>${x.size}"</option>`).join("")}</select>` : ""}
         <div class="tags">${tags(p)}</div>${p.description ? `<p class="desc">${esc(descText(p.description))}</p>` : ""}
-        <div class="foot"><span class="price">${money(eff(p))}${p.discount ? ` <s class="was">${money(p.price)}</s>` : ""}</span></div>
+        <div class="foot"><span class="price">${money(unit(p, v))}${p.discount ? ` <s class="was">${money(v ? v.price : p.price)}</s>` : ""}</span></div>
         <a class="tg" href="${tgLink(p)}" target="_blank" rel="noopener" aria-label="${t("chat_tg")}" title="${t("chat_tg")}">${TG_ICON}<span>${t("chat_tg")}</span></a>
       </div>
-    </article>`; }).join("") || `<p class="empty">${loading ? t("loading") : t("no_tvs")}</p>`;
+    </article>`; }).join("") || `<p class="empty">${loading ? t("loading") : t(mode==="acc" ? "no_acc" : "no_tvs")}</p>`;
 }
 const EMPTY = {
   cart:'<svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h10.2L20 7H6.2M9 20.5v.01M17 20.5v.01"/></svg>',
   sales:'<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>'};
 function renderCart(){
   const ids = cartIds();
-  $("#cart-items").innerHTML = ids.map(id => { const p = byId(id), n = cart[id]; return `
+  $("#cart-items").innerHTML = ids.map(id => { const {p, v} = lineOf(id), n = cart[id]; return `
     <div class="citem">
       <div class="pic sm">${picInner(p)}</div>
       <div class="info">
         <small class="brand">${esc(p.brand)}</small>
-        <h3>${esc(p.model)}</h3>
+        <h3>${esc(p.model)}${v ? ` (${v.size}")` : ""}</h3>
         <div class="foot"><div class="qty"><button data-dec="${id}">−</button><b>${n}</b><button data-add="${id}">+</button></div>
-        <span class="price">${money(eff(p)*n)}</span></div>
+        <span class="price">${money(unit(p, v)*n)}</span></div>
       </div>
       <button class="rm" data-rm="${id}" aria-label="${t("remove")}">✕</button>
     </div>`; }).join("") || `<div class="emptybox">${EMPTY.cart}<h3>${t("cart_empty")}</h3><p>${t("cart_empty_sub")}</p><button class="btn primary" data-view="shop">${t("browse")}</button></div>`;
@@ -236,7 +249,7 @@ function renderSales(){
 function renderManageProducts(){
   $("#p-save").textContent = t(editId ? "save_changes" : "add_product");
   $("#p-list").innerHTML = products.map(p => `
-    <div class="row"><div class="rthumb">${p.image ? `<img src="${esc(p.image)}" alt="">` : ""}</div><div style="flex:1;min-width:0"><b>${esc(p.brand)}</b> <small>${p.size}"</small><br><small>${esc(p.model)}</small>${p.description ? `<p class="desc">${esc(descText(p.description))}</p>` : "<br>"}${p.discount ? `<s class="was">${money(p.price)}</s> <b>${money(eff(p))}</b> <span class="off">${discLabel(p)}</span>` : money(p.price)}</div>
+    <div class="row"><div class="rthumb">${p.image ? `<img src="${esc(p.image)}" alt="">` : ""}</div><div style="flex:1;min-width:0"><b>${esc(p.brand)}</b> <small>${p.kind==="accessory" ? t("k.acc") : p.size+'"'}</small><br><small>${esc(p.model)}</small>${p.description ? `<p class="desc">${esc(descText(p.description))}</p>` : "<br>"}${hasV(p) ? `<small>${p.variants.map(x => `${x.size}" ${money(x.price)}`).join(" · ")}</small>` : p.discount ? `<s class="was">${money(p.price)}</s> <b>${money(eff(p))}</b> <span class="off">${discLabel(p)}</span>` : money(p.price)}</div>
     <div class="acts"><button data-disc="${p.id}">${t("discount")}</button><button data-edit="${p.id}">${t("edit")}</button><button class="del" data-delp="${p.id}">${t("delete")}</button></div></div>`).join("")
     || `<p class="empty">${t("no_products")}</p>`;
 }
@@ -254,17 +267,18 @@ document.addEventListener("click", e => {
   if (d.add && (can("sell")||can("buy"))) { cart[d.add] = (cart[d.add]||0)+1; saveAll(); render(); }
   if (d.dec) { if(--cart[d.dec] <= 0) delete cart[d.dec]; saveAll(); render(); }
   if (d.rm) { delete cart[d.rm]; saveAll(); render(); }
-  if (d.view) show(d.view);
+  if (d.view==="catalog") { mode = "acc"; brand = "All"; show("shop"); }
+  else if (d.view) { if (d.view==="shop") { mode = "tv"; brand = "All"; } show(d.view); }
   if (d.edit && can("manageProducts")) {
     const p = byId(d.edit); editId = p.id;
-    $("#p-brand").value=p.brand; $("#p-model").value=p.model; $("#p-size").value=p.size; $("#p-price").value=p.price; $("#p-desc").value=p.description||""; pImage=undefined; setPrev(p.image||"");
+    $("#p-brand").value=p.brand; $("#p-model").value=p.model; $("#p-kind").value=p.kind||"tv"; $("#p-size").value=p.size||""; $("#p-vrows").innerHTML=(p.variants||[]).map(v=>varRow(v.size,v.price)).join(""); kindUI(); $("#p-price").value=p.price; $("#p-desc").value=p.description||""; pImage=undefined; setPrev(p.image||"");
     $("#p-save").textContent=t("save_changes"); $("#p-cancel").hidden=false; scrollTo(0,0);
   }
   if (d.disc && can("manageProducts")) openDiscount(byId(d.disc));
   if (d.delp && can("manageProducts")) {
     const id = d.delp, p = byId(id);
     confirmBox(t("del_prod"), p ? t("del_prod_text",{name:p.brand+" "+p.model}) : "", {type:"danger", ok:t("delete")})
-      .then(y => { if (y) { delete cart[id]; saveAll(); act("deleteProduct", {id:+id}); } });
+      .then(y => { if (y) { Object.keys(cart).filter(k => k.split("@")[0] == id).forEach(k => delete cart[k]); saveAll(); act("deleteProduct", {id:+id}); } });
   }
   if (d.delu && can("manageUsers")) {
     const n = d.delu;
@@ -290,7 +304,7 @@ $("#logout").addEventListener("click", () => {
 
 $("#checkout").addEventListener("click", async () => {
   if (!cartIds().length) return notify(t("cart_empty_t"),t("cart_empty_t_text"),"warn");
-  const lines = cartIds().map(id => ({id:+id, qty:cart[id]}));
+  const lines = cartIds().map(k => ({id:+k.split("@")[0], size:k.includes("@") ? k.split("@")[1] : undefined, qty:cart[k]}));
   const btn = $("#checkout"); btn.disabled = true;
   try {
     if (!can("sell")) {                                   // customer: place an order for staff to confirm
@@ -328,11 +342,29 @@ $("#p-file").addEventListener("change", async e => {
   try { pImage = await shrink(f); setPrev(pImage); } catch { alert(t("no_image")); }
 });
 $("#p-rmimg").addEventListener("click", () => { pImage = ""; setPrev(""); });
-function resetPForm(){ editId=null; pImage=undefined; setPrev(""); $("#p-form").reset(); $("#p-save").textContent=t("add_product"); $("#p-cancel").hidden=true; }
+function varRow(size="", price=""){
+  return `<div class="vrow"><input type="text" inputmode="text" placeholder="${t("inch")} (32 / 50-60)" value="${size}" data-vs><input type="number" min="0" step="any" inputmode="decimal" placeholder="${t("price")}" value="${price}" data-vp><button type="button" class="vx" data-vx aria-label="${t("remove")}">✕</button></div>`;
+}
+function readVars(){
+  return [...document.querySelectorAll("#p-vrows .vrow")].map(r => ({size:r.querySelector("[data-vs]").value.trim(), price:+r.querySelector("[data-vp]").value}))
+    .filter(v => v.size && r2(v.price));
+}
+const r2 = n => Number.isFinite(n) && n >= 0;
+function kindUI(){
+  const a = $("#p-kind").value==="accessory", hv = a && !!$("#p-vrows").children.length;
+  $("#p-size").hidden = a; $("#p-size").required = !a;
+  $("#p-vars").hidden = !a;
+  $("#p-price").hidden = hv; $("#p-price").required = !hv;
+}
+$("#p-addvar").addEventListener("click", () => { $("#p-vrows").insertAdjacentHTML("beforeend", varRow()); kindUI(); });
+$("#p-vrows").addEventListener("click", e => { if (e.target.closest("[data-vx]")) { e.target.closest(".vrow").remove(); kindUI(); } });
+document.addEventListener("change", e => { const sel = e.target.closest("[data-sel]"); if (sel) { sizeSel[sel.dataset.sel] = sel.value; render(); } });
+$("#p-kind").addEventListener("change", kindUI);
+function resetPForm(){ editId=null; $("#p-vrows").innerHTML=""; setTimeout(kindUI); pImage=undefined; setPrev(""); $("#p-form").reset(); $("#p-save").textContent=t("add_product"); $("#p-cancel").hidden=true; }
 $("#p-cancel").addEventListener("click", resetPForm);
 $("#p-form").addEventListener("submit", e => {
   e.preventDefault(); if (!can("manageProducts")) return;
-  const data = {brand:$("#p-brand").value.trim(), model:$("#p-model").value.trim(), size:+$("#p-size").value, price:+$("#p-price").value, description:$("#p-desc").value}; if (pImage !== undefined) data.image = pImage;
+  const data = {brand:$("#p-brand").value.trim(), model:$("#p-model").value.trim(), kind:$("#p-kind").value, variants:readVars(), size:+$("#p-size").value, price:+$("#p-price").value, description:$("#p-desc").value}; if (pImage !== undefined) data.image = pImage;
   act(editId ? "updateProduct" : "addProduct", {...data, id:editId}); resetPForm();
 });
 $("#u-form").addEventListener("submit", e => {

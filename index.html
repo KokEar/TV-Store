@@ -14,7 +14,8 @@
     <div id="avatar" class="avatar" hidden></div>
     <div><h1 id="title">TV Store</h1><small id="who">Welcome</small></div>
   </div>
-  <div class="tb-right"><button id="lang-btn" class="langbtn" type="button" data-i18n-aria="lang"></button>
+  <div class="tb-right"><button id="cart-btn" class="loginbtn cartbtn" data-view="cart" data-i18n-aria="tab.cart" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h10.2L20 7H6.2M9 20.5v.01M17 20.5v.01"/></svg><i id="badge" hidden>0</i></button>
+  <button id="lang-btn" class="langbtn" type="button" data-i18n-aria="lang"></button>
   <button id="login-btn" class="loginbtn" data-i18n-aria="staff_login" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></button>
   <button id="logout" class="logout" hidden data-i18n-aria="logout"><svg viewBox="0 0 24 24"><path d="M9 4H5v16h4M16 8l4 4-4 4M20 12H9"/></svg></button></div>
 </header>
@@ -75,10 +76,16 @@
   <!-- Manage products -->
   <section id="view-products" class="view">
     <form id="p-form" class="summary">
+      <select id="p-kind"><option value="tv" data-i18n="k.tv"></option><option value="accessory" data-i18n="k.acc"></option></select>
       <input id="p-brand" data-i18n-ph="brand" required>
       <input id="p-model" data-i18n-ph="model" required>
       <input id="p-size" type="number" min="1" data-i18n-ph="size" required>
       <input id="p-price" type="number" min="0" step="any" data-i18n-ph="price" required>
+      <div id="p-vars" class="pvars" hidden>
+        <b data-i18n="var_title"></b><small data-i18n="var_hint"></small>
+        <div id="p-vrows"></div>
+        <button type="button" class="btn ghost" id="p-addvar" data-i18n="add_size"></button>
+      </div>
       <div class="imgup">
         <label class="drop" for="p-file" id="p-prev"></label>
         <button type="button" class="imgx" id="p-rmimg" hidden aria-label="Remove photo">✕</button>

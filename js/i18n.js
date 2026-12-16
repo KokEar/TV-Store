@@ -2,7 +2,7 @@
 const I18N = {
   en: {
     "t.login":"Staff Login","t.shop":"TV Store","t.cart":"Your Cart","t.sales":"Sales History","t.products":"Manage Products","t.users":"Manage Users","t.orders":"Customer Orders",
-    "tab.shop":"Shop","tab.cart":"Cart","tab.orders":"Orders","tab.sales":"Sales","tab.products":"Products","tab.users":"Users",
+    "k.tv":"TV","inch":"Inch","var_title":"Price by TV size","var_hint":"Optional. Add a price for each TV size (e.g. wall mount 32\" = $8, 50-60\" = $15). Use a single size or a range like 50-60. Customers pick the inch to see the price.","add_size":"+ Add size","k.acc":"Accessory","no_acc":"No accessories yet","tab.shop":"Home","tab.catalog":"Accessories","tab.cart":"Cart","tab.orders":"Orders","tab.sales":"Sales","tab.products":"Products","tab.users":"Users",
     "welcome":"Welcome, browse & buy","role.admin":"admin","role.manager":"manager","role.cashier":"cashier",
     "staff_login":"Staff login","logout":"Logout","lang":"Language",
     "staff_signin":"Staff sign in","username":"Username","password":"Password","login":"Login","back_shop":"← Back to shop","demo":"Demo:",
@@ -39,7 +39,7 @@ const I18N = {
   },
   km: {
     "t.login":"ចូលគណនីបុគ្គលិក","t.shop":"ហាងទូរទស្សន៍","t.cart":"កន្ត្រករបស់អ្នក","t.sales":"ប្រវត្តិលក់","t.products":"គ្រប់គ្រងផលិតផល","t.users":"គ្រប់គ្រងអ្នកប្រើ","t.orders":"ការបញ្ជាទិញរបស់អតិថិជន",
-    "tab.shop":"ហាង","tab.cart":"កន្ត្រក","tab.orders":"បញ្ជាទិញ","tab.sales":"ការលក់","tab.products":"ផលិតផល","tab.users":"អ្នកប្រើ",
+    "k.tv":"ទូរទស្សន៍","inch":"អ៊ីញ","var_title":"តម្លៃតាមទំហំទូរទស្សន៍","var_hint":"ស្រេចចិត្ត។ បន្ថែមតម្លៃសម្រាប់ទំហំនីមួយៗ (ឧ. ជើងព្យួរ 32\" = $8, 50-60\" = $15)។ អាចប្រើទំហំតែមួយ ឬចន្លោះដូច 50-60។ អតិថិជនជ្រើសអ៊ីញដើម្បីមើលតម្លៃ។","add_size":"+ បន្ថែមទំហំ","k.acc":"គ្រឿងបន្ថែម","no_acc":"មិនទាន់មានគ្រឿងបន្ថែមទេ","tab.shop":"ទំព័រដើម","tab.catalog":"គ្រឿងបន្ថែម","tab.cart":"កន្ត្រក","tab.orders":"បញ្ជាទិញ","tab.sales":"ការលក់","tab.products":"ផលិតផល","tab.users":"អ្នកប្រើ",
     "welcome":"សូមស្វាគមន៍ មើល និងទិញ","role.admin":"អ្នកគ្រប់គ្រងធំ","role.manager":"អ្នកគ្រប់គ្រង","role.cashier":"អ្នកគិតលុយ",
     "staff_login":"ចូលគណនីបុគ្គលិក","logout":"ចាកចេញ","lang":"ភាសា",
     "staff_signin":"ចូលគណនីបុគ្គលិក","username":"ឈ្មោះអ្នកប្រើ","password":"ពាក្យសម្ងាត់","login":"ចូល","back_shop":"← ត្រឡប់ទៅហាង","demo":"សាកល្បង៖",

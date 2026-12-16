@@ -60,6 +60,8 @@ function ensure(){
     await sql`create table if not exists products (id serial primary key, brand text not null, model text not null, size int not null, price numeric not null, discount numeric not null default 0, dtype text)`;
     await sql`alter table products add column if not exists description text`;
     await sql`alter table products add column if not exists image text`;
+    await sql`alter table products add column if not exists variants jsonb not null default '[]'::jsonb`;
+    await sql`alter table products add column if not exists kind text not null default 'tv'`;
     // one-time backfill: products that have never had a description (NULL) get a Khmer one; later edits/blank values are left alone
     for (const p of await sql`select id, brand, model, size from products where description is null`)
       await sql`update products set description = ${khmerDesc(p)} where id = ${p.id} and description is null`;
@@ -83,11 +85,22 @@ function ensure(){
 const eff = p => Math.round((p.dtype === "$" ? Math.max(0, p.price - p.discount) : p.price * (1 - p.discount / 100)) * 100) / 100;
 const num = (v, min, max) => { v = +v; if (!Number.isFinite(v)) fail(400, "Invalid number"); return Math.min(max, Math.max(min, v)); };
 const str = (v, max, what) => { v = String(v ?? "").trim(); if (!v || v.length > max) fail(400, `Invalid ${what}`); return v; };
+// per-size prices (accessories): [{size, price}], sorted by size, one entry per size
+const cleanVariants = (v, kind) => {
+  if (kind !== "accessory" || !Array.isArray(v)) return [];
+  const m = new Map();   // size is a label: "32" or a range like "50-60"
+  for (const x of v.slice(0, 30)) {
+    const mm = /^(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?$/.exec(String(x.size ?? "").trim());
+    if (!mm || +mm[1] < 1 || (mm[2] && +mm[2] <= +mm[1])) fail(400, "Invalid size (use e.g. 32 or 50-60)");
+    m.set(mm[2] ? `${+mm[1]}-${+mm[2]}` : String(+mm[1]), num(x.price, 0, 1e7));
+  }
+  return [...m].sort((a, b) => parseInt(a[0]) - parseInt(b[0])).map(([size, price]) => ({size, price}));
+};
 const need = (user, perm) => { if (!user) fail(401, "Please log in"); if (!(PERMS[user.role] || []).includes(perm)) fail(403, "Not allowed"); };
 
 async function allProducts(){
-  const rows = await sql`select id, brand, model, size, price::float8 as price, discount::float8 as discount, dtype, description, image from products order by id`;
-  return rows.map(r => ({id:r.id, brand:r.brand, model:r.model, size:r.size, price:r.price, discount:r.discount, dtype:r.dtype, description:r.description || "", image:r.image || ""}));
+  const rows = await sql`select id, brand, model, size, price::float8 as price, discount::float8 as discount, dtype, description, image, kind, variants from products order by id`;
+  return rows.map(r => ({id:r.id, brand:r.brand, model:r.model, size:r.size, price:r.price, discount:r.discount, dtype:r.dtype, description:r.description || "", image:r.image || "", kind:r.kind || "tv", variants:Array.isArray(r.variants) ? r.variants : []}));
 }
 async function priceLines(lines){
   if (!Array.isArray(lines) || !lines.length || lines.length > 100) fail(400, "Cart is empty");
@@ -95,7 +108,9 @@ async function priceLines(lines){
   for (const l of lines) {
     const p = ps.find(x => x.id === +l.id), qty = Math.floor(num(l.qty, 1, 1000));
     if (!p) fail(400, "A product in your cart no longer exists");
-    out.push({brand:p.brand, model:p.model, qty, price:eff(p)});
+    const v = p.variants.length ? p.variants.find(x => String(x.size) === String(l.size)) : null;
+    if (p.variants.length && !v) fail(400, "A size in your cart is no longer available");
+    out.push({brand:p.brand, model:v ? `${p.model} (${v.size}")` : p.model, qty, price:eff(v ? {...p, price:v.price} : p)});
   }
   return out;
 }
@@ -142,12 +157,14 @@ const actions = {
 
   async addProduct(b, user){
     need(user, "manageProducts");
-    await sql`insert into products (brand, model, size, price, description, image) values (${str(b.brand,60,"brand")}, ${str(b.model,120,"model")}, ${Math.round(num(b.size,1,500))}, ${num(b.price,0,1e7)}, ${String(b.description ?? "").trim().slice(0,1000)}, ${img(b.image) || null})`;
+    const kind = b.kind === "accessory" ? "accessory" : "tv", vars = cleanVariants(b.variants, kind);
+    await sql`insert into products (brand, model, size, price, description, image, kind, variants) values (${str(b.brand,60,"brand")}, ${str(b.model,120,"model")}, ${kind === "tv" ? Math.round(num(b.size,1,500)) : 0}, ${vars.length ? vars[0].price : num(b.price,0,1e7)}, ${String(b.description ?? "").trim().slice(0,1000)}, ${img(b.image) || null}, ${kind}, ${JSON.stringify(vars)}::jsonb)`;
     return {ok:true};
   },
   async updateProduct(b, user){
     need(user, "manageProducts");
-    await sql`update products set brand=${str(b.brand,60,"brand")}, model=${str(b.model,120,"model")}, size=${Math.round(num(b.size,1,500))}, price=${num(b.price,0,1e7)}, description=${String(b.description ?? "").trim().slice(0,1000)} where id=${+b.id}`;
+    const kind = b.kind === "accessory" ? "accessory" : "tv", vars = cleanVariants(b.variants, kind);
+    await sql`update products set kind=${kind}, variants=${JSON.stringify(vars)}::jsonb, brand=${str(b.brand,60,"brand")}, model=${str(b.model,120,"model")}, size=${kind === "tv" ? Math.round(num(b.size,1,500)) : 0}, price=${vars.length ? vars[0].price : num(b.price,0,1e7)}, description=${String(b.description ?? "").trim().slice(0,1000)} where id=${+b.id}`;
     if (b.image !== undefined) await sql`update products set image=${img(b.image) || null} where id=${+b.id}`;
     return {ok:true};
   },
