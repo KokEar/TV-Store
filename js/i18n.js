@@ -77,7 +77,7 @@ const I18N = {
     "tg_msg":"សួស្តី ខ្ញុំចាប់អារម្មណ៍ {name} ({price})",
   }
 };
-let lang = localStorage.getItem("tv_lang") || (/^km/i.test(navigator.language || "") ? "km" : "en");
+let lang = localStorage.getItem("tv_lang") || "km";
 if (!I18N[lang]) lang = "en";
 const t = (k, v = {}) => (I18N[lang][k] ?? I18N.en[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? "");
 function applyStatic(){
