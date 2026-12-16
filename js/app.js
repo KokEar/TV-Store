@@ -521,7 +521,7 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
   }
   const close = () => { clearInterval(timer); dlg.classList.add("out"); setTimeout(() => { dlg.close(); dlg.classList.remove("out"); }, 200); };
   $("#promo-close").addEventListener("click", close);
-  $("#promo-cta").addEventListener("click", () => { close(); document.getElementById("products").scrollIntoView({behavior:"smooth"}); });
+  $("#promo-cta").addEventListener("click", () => { close(); });
   dlg.addEventListener("click", e => {
     if (e.target === dlg) return close();
     const b = e.target.closest("[data-padd]"); if (!b) return;
