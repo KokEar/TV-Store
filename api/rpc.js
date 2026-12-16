@@ -68,6 +68,7 @@ function ensure(){
     await sql`create table if not exists users (name text primary key, pass_hash text not null, role text not null)`;
     await sql`create table if not exists sales (id serial primary key, date bigint not null, seller text, customer text, items int not null, total numeric not null)`;
     await sql`create table if not exists orders (id bigint primary key, date bigint not null, customer text not null, phone text not null, status text not null default 'pending', lines jsonb not null, total numeric not null)`;
+    await sql`alter table orders add column if not exists address text not null default ''`;
     await sql`create table if not exists meta (key text primary key, value text)`;
     const [{n}] = await sql`select count(*)::int as n from meta where key = 'seeded'`;
     if (!n) {
@@ -129,13 +130,13 @@ const actions = {
     const perms = PERMS[user.role];
     if (perms.includes("viewSales")) out.sales = await sql`select date::float8 as date, seller, customer, items, total::float8 as total from sales order by id`;
     else if (perms.includes("viewOwnSales")) out.sales = await sql`select date::float8 as date, seller, customer, items, total::float8 as total from sales where seller = ${user.name} order by id`;
-    if (perms.includes("viewOrders")) out.orders = await sql`select id::float8 as id, date::float8 as date, customer, phone, status, lines, total::float8 as total from orders where status = 'pending' order by id`;
+    if (perms.includes("viewOrders")) out.orders = await sql`select id::float8 as id, date::float8 as date, customer, phone, address, status, lines, total::float8 as total from orders where status = 'pending' order by id`;
     if (perms.includes("manageUsers")) out.users = await sql`select name, role from users order by name`;
     return out;
   },
-  async addOrder({name, phone, lines}){
+  async addOrder({name, phone, address, lines}){
     const ls = await priceLines(lines), id = Date.now();
-    await sql`insert into orders (id, date, customer, phone, lines, total) values (${id}, ${id}, ${str(name,80,"name")}, ${str(phone,40,"phone number")}, ${JSON.stringify(ls)}::jsonb, ${sumLines(ls)})`;
+    await sql`insert into orders (id, date, customer, phone, address, lines, total) values (${id}, ${id}, ${str(name,80,"name")}, ${str(phone,40,"phone number")}, ${str(address,200,"address")}, ${JSON.stringify(ls)}::jsonb, ${sumLines(ls)})`;
     return {ok:true};
   },
   async addSale({lines, discount, customer}, user){
@@ -147,9 +148,9 @@ const actions = {
   },
   async confirmOrder({id}, user){
     need(user, "viewOrders");
-    const [o] = await sql`delete from orders where id = ${id} and status = 'pending' returning customer, phone, lines, total::float8 as total`;
+    const [o] = await sql`delete from orders where id = ${id} and status = 'pending' returning customer, phone, address, lines, total::float8 as total`;
     if (!o) fail(404, "Order not found (already handled?)");
-    await sql`insert into sales (date, seller, customer, items, total) values (${Date.now()}, ${user.name}, ${o.customer + " (" + o.phone + ")"}, ${o.lines.reduce((a,l)=>a+l.qty,0)}, ${o.total})`;
+    await sql`insert into sales (date, seller, customer, items, total) values (${Date.now()}, ${user.name}, ${o.customer + " (" + o.phone + (o.address ? ", " + o.address : "") + ")"}, ${o.lines.reduce((a,l)=>a+l.qty,0)}, ${o.total})`;
     return {ok:true};
   },
   async cancelOrder({id}, user){ need(user, "viewOrders"); await sql`delete from orders where id = ${id}`; return {ok:true}; },

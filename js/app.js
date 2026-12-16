@@ -183,17 +183,23 @@ function tgLink(p){
     : `https://t.me/share/url?url=${encodeURIComponent(location.href)}&text=${encodeURIComponent(msg)}`;
 }
 // t.me is blocked on some networks: try the Telegram app link (tg://) first, fall back to the web link if the app doesn't open
-document.addEventListener("click", e => {
-  const a = e.target.closest && e.target.closest("a.tg"); if (!a) return;
-  const u = new URL(a.href), m = u.pathname.match(/^\/share\/url$/) ? null : u.pathname.slice(1);
-  const app = m ? `tg://resolve?domain=${encodeURIComponent(m)}&text=${encodeURIComponent(u.searchParams.get("text")||"")}`
-                : `tg://msg_url?url=${encodeURIComponent(u.searchParams.get("url")||"")}&text=${encodeURIComponent(u.searchParams.get("text")||"")}`;
-  e.preventDefault();
+function openTelegram(webUrl){
+  const u = new URL(webUrl), m = u.pathname === "/share/url" ? null : u.pathname.slice(1), text = encodeURIComponent(u.searchParams.get("text")||"");
+  const app = m ? `tg://resolve?domain=${encodeURIComponent(m)}&text=${text}` : `tg://msg_url?url=${encodeURIComponent(u.searchParams.get("url")||"")}&text=${text}`;
   let left = false; const onHide = () => { left = true; };
   document.addEventListener("visibilitychange", onHide, {once:true}); window.addEventListener("blur", onHide, {once:true});
   location.href = app;
-  setTimeout(() => { if (!left) window.open(a.href, "_blank", "noopener"); }, 1500);
+  setTimeout(() => { if (!left) window.open(webUrl, "_blank", "noopener"); }, 1500);
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest("a.tg"); if (!a) return;
+  e.preventDefault(); openTelegram(a.href);
 });
+function tgUrl(msg){
+  return (typeof TELEGRAM_USER === "string" && TELEGRAM_USER)
+    ? `https://t.me/${encodeURIComponent(TELEGRAM_USER)}?text=${encodeURIComponent(msg)}`
+    : `https://t.me/share/url?url=${encodeURIComponent(location.href)}&text=${encodeURIComponent(msg)}`;
+}
 const picInner = p => p.image ? `<img src="${esc(p.image)}" alt="${esc(p.brand+" "+p.model)}" loading="lazy">` : '<div class="tv"><div class="screen"></div></div>';
 function tags(p){
   const t=p.kind==="accessory" ? [] : [p.size+'"']; (p.model.match(/OLED|QLED|ULED|UHD|4K|HD|Smart|Google TV/gi)||[]).forEach(x=>{ if(!t.includes(x)) t.push(x); });
@@ -240,7 +246,7 @@ function renderCart(){
   $("#subtotal").textContent = money(sub);
   $("#total").textContent = money(sub - disc);
   const buy = !can("sell");
-  $("#phone").hidden = !buy;
+  $("#phone").hidden = !buy; $("#address").hidden = !buy;
   $("#customer").placeholder = buy ? t("your_name") : t("cust_opt");
   $("#checkout").textContent = (buy ? t("buy_now") : t("complete_sale")) + ` · ${money(sub - disc)}`;
 }
@@ -332,11 +338,13 @@ $("#checkout").addEventListener("click", async () => {
   try {
     if (!can("sell")) {                                   // customer: place an order for staff to confirm
       if (!can("buy")) return;
-      const name = $("#customer").value.trim(), phone = $("#phone").value.trim();
-      if (!name || !phone) return notify(t("details"),t("details_text"),"warn");
-      await api("addOrder", {name, phone, lines});
-      cart = {}; $("#customer").value = ""; $("#phone").value = "";
-      saveAll(); await refresh(); return notify(t("placed"),t("placed_text"),"success");
+      const name = $("#customer").value.trim(), phone = $("#phone").value.trim(), address = $("#address").value.trim();
+      if (!name || !phone || !address) return notify(t("details"),t("details_text"),"warn");
+      const km = I18N.km, items = cartIds().map(k => { const {p, v} = lineOf(k); return `• ${cart[k]} × ${p.brand} ${p.model}${v ? ` (${v.size}-inch)` : ""} — ${money(unit(p, v) * cart[k])}`; }).join("\n");
+      const msg = km.order_msg.replace("{items}", items).replace("{total}", money(subtotal())).replace("{name}", name).replace("{phone}", phone).replace("{address}", address);
+      await api("addOrder", {name, phone, address, lines});
+      cart = {}; $("#customer").value = ""; $("#phone").value = ""; $("#address").value = "";
+      saveAll(); await refresh(); openTelegram(tgUrl(msg)); return;
     }
     await api("addSale", {lines, discount:$("#discount").value, customer:$("#customer").value.trim()});
     cart = {}; $("#discount").value = 0; $("#customer").value = "";
@@ -407,7 +415,7 @@ function renderOrders(){
   $("#o-count").textContent = pending.length;
   $("#o-list").innerHTML = pending.slice().reverse().map(o => `
     <div class="order">
-      <div class="ohead"><div><b>${esc(o.customer)}</b><br><small>📞 ${esc(o.phone)} · ${new Date(o.date).toLocaleString()}</small></div><b class="amt">${money(o.total)}</b></div>
+      <div class="ohead"><div><b>${esc(o.customer)}</b><br><small>📞 ${esc(o.phone)} · ${new Date(o.date).toLocaleString()}</small>${o.address ? `<br><small>📍 ${esc(o.address)}</small>` : ""}</div><b class="amt">${money(o.total)}</b></div>
       <ul>${o.lines.map(l => `<li><span>${l.qty} × ${esc(l.brand)} ${esc(l.model)}</span><span>${money(l.price*l.qty)}</span></li>`).join("")}</ul>
       <div class="acts"><button class="ok" data-confirm="${o.id}">${t("confirm_sale")}</button><button class="del" data-cancel="${o.id}">${t("cancel")}</button></div>
     </div>`).join("") || `<div class="emptybox">${EMPTY.sales}<h3>${t("no_pending")}</h3><p>${t("no_pending_sub")}</p></div>`;
