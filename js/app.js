@@ -356,7 +356,6 @@ $("#checkout").addEventListener("click", async () => {
       if (!can("buy")) return;
       const name = $("#customer").value.trim(), phone = $("#phone").value.trim(), address = $("#address").value.trim();
       if (!name || !phone || !address) return notify(t("details"),t("details_text"),"warn");
-      if (tgBot && !tgUser) return notify(t("tg_needed"),t("tg_needed_text"),"warn");
       const km = I18N.km, items = cartIds().map(k => { const {p, v} = lineOf(k); return `• ${cart[k]} × ${p.brand} ${p.model}${v ? ` (${v.size}-inch)` : ""} — ${money(unit(p, v) * cart[k])}`; }).join("\n");
       const msg = km.order_msg.replace("{items}", items).replace("{total}", money(subtotal())).replace("{name}", name).replace("{phone}", phone).replace("{address}", address);
       const res = await api("addOrder", {name, phone, address, lines, tg:tgUser});
