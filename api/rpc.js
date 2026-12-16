@@ -175,9 +175,20 @@ const actions = {
   },
 };
 
+// When served from localhost (`vercel dev`), forward to the production API so localhost shows the real production data.
+// Set LOCAL_DB=1 to use the database directly instead.
+const PROD_API = "https://smart-tv-store.vercel.app/api/rpc";
+
 module.exports = async (req, res) => {
   res.setHeader("cache-control", "no-store");
   if (req.method !== "POST") return res.status(405).json({error:"POST only"});
+  if (/^(localhost|127\.0\.0\.1|\[::1\]|192\.168\.)/.test(String(req.headers.host || "")) && !process.env.LOCAL_DB) {
+    try {
+      const body = typeof req.body === "string" ? req.body : JSON.stringify(req.body || {});
+      const r = await fetch(PROD_API, {method:"POST", headers:{"content-type":"application/json"}, body});
+      return res.status(r.status).send(await r.text());
+    } catch (e) { console.error(e); return res.status(502).json({error:"Can't reach the production server"}); }
+  }
   if (!sql) return res.status(500).json({error:"Database is not configured (missing DATABASE_URL)"});
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
