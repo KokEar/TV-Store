@@ -517,7 +517,7 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
   function open(){
     if (dlg.open || document.querySelector("dialog[open]") || current !== "shop") return;
     fill(); if (!items.length) return;
-    sessionStorage.setItem("tv_promo", "1"); idx = 0; dlg.showModal(); track.scrollLeft = 0; mark(); run();
+    idx = 0; dlg.showModal(); track.scrollLeft = 0; mark(); run();
   }
   const close = () => { clearInterval(timer); dlg.classList.add("out"); setTimeout(() => { dlg.close(); dlg.classList.remove("out"); }, 200); };
   $("#promo-close").addEventListener("click", close);
@@ -533,7 +533,7 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
   track.addEventListener("scroll", () => { const i = Math.round(track.scrollLeft / track.clientWidth); if (i !== idx && i >= 0 && i < items.length) { idx = i; mark(); } }, {passive:true});
   ["pointerdown","wheel"].forEach(ev => track.addEventListener(ev, () => { clearInterval(timer); bar.style.animation = "none"; }, {passive:true}));
   // 3 seconds after load, as soon as products are in
-  if (session.role !== "customer" || sessionStorage.getItem("tv_promo")) return;
+  if (session.role !== "customer") return;
   const start = Date.now();
   (function wait(){ if (loading) return setTimeout(wait, 300); setTimeout(open, Math.max(0, 3000 - (Date.now() - start))); })();
 })();
