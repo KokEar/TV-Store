@@ -139,6 +139,7 @@ addEventListener("scroll",dockTabbar,{passive:true});addEventListener("resize",d
 function show(v){
   if (v !== "login" && v !== "cart" && !tabs().some(x => x.v === v)) v = "shop";
   if (v === "cart" && !(can("sell")||can("buy"))) v = "shop";   // permission guard
+  if (v !== current) scrollTo(0,0);
   current = v;
   document.querySelectorAll(".view").forEach(x => x.classList.remove("active"));
   $("#view-"+v).classList.add("active");
