@@ -135,6 +135,7 @@ function show(v){
   document.querySelectorAll(".view").forEach(x => x.classList.remove("active"));
   $("#view-"+v).classList.add("active");
   $("#title").textContent = t("t."+v);
+  $("#title-wrap").hidden = v === "shop" && session.role === "customer";   // on the home page the logo replaces the title text
   const staff = session.role !== "customer";
   $("#who").textContent = staff ? `${session.name} · ${t("role."+session.role)}` : t("welcome");
   $("#avatar").hidden = !staff; if (staff) $("#avatar").textContent = session.name[0].toUpperCase();
