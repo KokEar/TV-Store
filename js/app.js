@@ -325,7 +325,7 @@ $("#login-form").addEventListener("submit", async e => {
   try {
     const u = await api("login", {name:$("#l-user").value, pass:$("#l-pass").value}, true);
     session = {name:u.name, role:u.role, token:u.token}; store("tv_session", session);
-    $("#l-err").hidden = true; form.reset(); leaveAdminUrl(); await refresh(); show("shop"); offerMigration();
+    $("#l-err").hidden = true; form.reset(); leaveAdminUrl(); await refresh(); show("shop");
   } catch { $("#l-err").textContent = t("wrong_login"); $("#l-err").hidden = false; }
 });
 $("#logout").addEventListener("click", () => {
@@ -469,36 +469,6 @@ $("#disc-cancel").addEventListener("click", () => dlg.close());
 $("#disc-remove").addEventListener("click", () => { act("setDiscount", {id:discP.id, discount:0}); dlg.close(); });
 $("#disc-form").addEventListener("submit", () => { act("setDiscount", {id:discP.id, discount:clampVal(dIn.value), dtype:dType}); });
 dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
-
-$("#export-json").addEventListener("click", async () => {
-  if (session.role !== "admin") return;
-  try {
-    const s = await api("state");   // fresh copy from the server
-    const out = {exported_at:new Date().toISOString(), products:s.products, sales:s.sales||[], orders:s.orders||[], users:s.users||[]};
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], {type:"application/json"}));
-    a.download = "tv-store-" + new Date().toISOString().slice(0,10) + ".json";
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  } catch {}
-});
-$("#upload-local").addEventListener("click", async () => {
-  if (session.role !== "admin") return;
-  const lp = load("tv_products", null);
-  if (!lp || !lp.length) return notify(t("nothing"),t("nothing_text"),"info");
-  if (!await confirmBox(t("up_q"), t("up_text",{p:lp.length,s:load("tv_sales", []).length}), {ok:t("up_ok")})) return;
-  api("migrate", {products:lp, sales:load("tv_sales", []), orders:load("tv_orders", []), force:true})
-    .then(() => { localStorage.setItem("tv_migrated", "1"); notify(t("up_done"),t("up_done_text"),"success"); refresh(); }, () => {});
-});
-
-/* ---------- One-time import of this browser's old local data (admin only) ---------- */
-async function offerMigration(){
-  if (session.role !== "admin" || localStorage.getItem("tv_migrated")) return;
-  const lp = load("tv_products", null);
-  if (!lp || !lp.length) return;
-  if (!await confirmBox(t("up_q"), t("mig_text"), {type:"info", ok:t("mig_ok"), cancel:t("not_now")})) return;
-  api("migrate", {products:lp, sales:load("tv_sales", []), orders:load("tv_orders", [])})
-    .then(() => { localStorage.setItem("tv_migrated", "1"); notify(t("up_done"),t("mig_done_text"),"success"); refresh(); }, () => {});
-}
 
 // slider: mouse wheel scrolls sideways, click-drag to pan (scrollbar is hidden)
 (() => { const el = document.getElementById("slider"); if (!el) return; let down = false, x0 = 0, s0 = 0;
