@@ -211,7 +211,7 @@ function renderProducts(){
   const list = products.filter(p => isMode(p) && (brand==="All"||p.brand===brand) && (p.brand+" "+p.model).toLowerCase().includes(q));
   $("#products").innerHTML = list.map(p => { const v = curV(p), k = keyOf(p), n = cart[k]||0; return `
     <article class="item pcard">
-      <div class="pic">${p.discount ? `<span class="off badge">${discLabel(p)}</span>` : ""}${picInner(p)}
+      <div class="pic">${p.discount ? `<span class="off badge">${discLabel(p)}</span>` : ""}${(v ? v.size : p.size) && p.kind!=="accessory" ? `<span class="sz">${esc(String(v ? v.size : p.size))}<i>"</i></span>` : ""}${picInner(p)}
         ${n ? `<div class="qty corner"><button data-dec="${k}">−</button><b>${n}</b><button data-add="${k}">+</button></div>`
             : `<button class="add corner" data-add="${k}" aria-label="${t("add_cart")}" title="${t("add_cart")}">${CART_ICON}</button>`}
       </div>
@@ -220,8 +220,8 @@ function renderProducts(){
         <h3>${esc(p.model)}</h3>
         ${v ? `<select class="vsel" data-sel="${p.id}" aria-label="${t("inch")}">${p.variants.map(x => `<option value="${x.size}"${String(x.size)===String(v.size)?" selected":""}>${x.size}" · ${money(x.price)}</option>`).join("")}</select>` : ""}
         <div class="tags">${tags(p)}</div>${p.description ? `<p class="desc">${esc(descText(p.description))}</p>` : ""}
-        <div class="foot"><span class="price">${money(unit(p, v))}${p.discount ? ` <s class="was">${money(v ? v.price : p.price)}</s>` : ""}</span></div>
-        <a class="tg" href="${tgLink(p)}" target="_blank" rel="noopener" aria-label="${t("chat_tg")}" title="${t("chat_tg")}">${TG_ICON}<span>${t("chat_tg")}</span></a>
+        <div class="foot"><span class="price">${p.discount ? `<s class="was">${money(v ? v.price : p.price)}</s>` : ""}<b>${money(unit(p, v))}</b></span>
+        <a class="tg" href="${tgLink(p)}" target="_blank" rel="noopener" aria-label="${t("chat_tg")}" title="${t("chat_tg")}">${TG_ICON}<span>${t("chat_tg")}</span></a></div>
       </div>
     </article>`; }).join("") || `<p class="empty">${loading ? t("loading") : t(mode==="acc" ? "no_acc" : "no_tvs")}</p>`;
 }

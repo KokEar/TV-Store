@@ -309,3 +309,49 @@ input:focus,select:focus{border-color:var(--acc)}
 .sl-name{display:block;font-size:.9rem;font-weight:700;line-height:1.2;min-height:2.4em;color:#18181b}
 .sl-price{display:inline-block;margin-top:8px;padding:4px 10px;border-radius:99px;background:var(--acc);color:#fff;font-size:.85rem;font-weight:700}
 .sl-price em{font-style:normal;font-weight:500;opacity:.85;font-size:.72rem}
+
+/* ===== modern product card ===== */
+#products{gap:12px}
+.pcard{position:relative;background:#fff;border:0;border-radius:22px;box-shadow:0 1px 2px #1118270d,0 10px 24px -12px #11182733;transition:transform .25s cubic-bezier(.2,.8,.2,1),box-shadow .25s}
+.pcard:active{transform:scale(.985)}
+@media(hover:hover){.pcard:hover{transform:translateY(-4px);box-shadow:0 2px 4px #1118270d,0 22px 36px -14px #f04e2355}}
+.pcard .pic{margin:6px 6px 0;width:calc(100% - 12px);border-radius:17px;background:radial-gradient(120% 90% at 50% 0,#fff 0,#f1f3f9 60%,#e7eaf3 100%)}
+.pcard .pic:after{content:"";position:absolute;left:12%;right:12%;bottom:4px;height:10px;border-radius:50%;background:radial-gradient(#0003,#0000 70%);pointer-events:none}
+.pcard .pic>img{transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+@media(hover:hover){.pcard:hover .pic>img{transform:scale(1.06)}}
+.pcard .add{background:#ffffffd9;backdrop-filter:blur(8px);color:var(--acc);box-shadow:0 4px 12px #0000002b;width:36px;height:36px}
+.pcard .add svg{width:18px;height:18px}
+.pcard .qty.corner{background:#ffffffe6;backdrop-filter:blur(8px)}
+.pcard .badge{background:linear-gradient(135deg,#ff7a45,#f04e23);box-shadow:0 4px 10px -2px #f04e2380;font-weight:700;letter-spacing:.02em}
+.pcard .info{flex:1;padding:12px 14px 14px}
+.pcard .brand{align-self:flex-start;font-size:.62rem;font-weight:700;letter-spacing:.1em;color:var(--acc);background:#f04e231a;padding:2px 8px;border-radius:20px}
+.pcard h3{margin:7px 0 8px;font-size:.98rem;font-weight:700;line-height:1.25;letter-spacing:-.01em;min-height:0}
+.pcard .tag{background:#fff;border:1px solid #e4e4e7;color:#52525b;border-radius:20px;padding:1px 8px;font-weight:600}
+.pcard .tag:first-child{background:#18181b;border-color:#18181b;color:#fff}
+.pcard .desc{margin:8px 0 0;line-height:1.35}
+.pcard .foot{margin-top:auto;padding:14px 0 0;flex-direction:column;align-items:stretch;gap:10px}
+.pcard .price{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.pcard .price b{font-size:1.5rem;font-weight:800;letter-spacing:-.03em;background:linear-gradient(135deg,#ff7a45,#e03a10);-webkit-background-clip:text;background-clip:text;color:transparent}
+.pcard .price .was{font-size:.78rem;color:#a1a1aa;font-weight:500}
+.pcard .tg{width:100%;height:42px;border-radius:14px;background:linear-gradient(135deg,#2aabee,#1b8fd1);box-shadow:0 8px 16px -8px #229ed9;font-weight:700;transition:transform .15s,box-shadow .15s}
+.pcard .tg:active{transform:scale(.97);box-shadow:none;background:linear-gradient(135deg,#2aabee,#1b8fd1)}
+
+/* ===== bolder, creative pass ===== */
+.pcard{background:linear-gradient(#fff,#fff) padding-box,linear-gradient(145deg,#ffd2c2,#fff 40%,#cfe9fb) border-box;border:1.5px solid transparent;border-radius:26px;overflow:hidden}
+.pcard:before{content:"";position:absolute;right:-40px;top:-40px;width:130px;height:130px;border-radius:50%;background:radial-gradient(#f04e2326,#0000 70%);pointer-events:none}
+.pcard .pic{background:linear-gradient(160deg,#fff4ee 0,#eef3ff 100%);border-radius:20px}
+.pcard .pic>img{z-index:1;mix-blend-mode:multiply;padding:10px 8px 18px;transform:rotate(-2deg)}
+@media(hover:hover){.pcard:hover .pic>img{transform:rotate(0) scale(1.08)}}
+.pcard .sz{position:absolute;left:10px;bottom:-6px;z-index:0;font-size:4.6rem;font-weight:900;line-height:1;letter-spacing:-.06em;color:transparent;-webkit-text-stroke:1.5px #f04e2340;pointer-events:none;user-select:none}
+.pcard .sz i{font-style:normal;font-size:2rem;vertical-align:top;letter-spacing:0}
+.pcard .pic:after{display:none}
+.pcard .brand{background:#18181b;color:#fff;letter-spacing:.14em;padding:3px 10px}
+.pcard h3{font-size:1.02rem;font-weight:800}
+.pcard .tag:first-child{background:linear-gradient(135deg,#ff7a45,#f04e23);border-color:transparent}
+.pcard .foot{position:relative}
+.pcard .price b{font-size:1.7rem;font-weight:900}
+.pcard .price b:before{content:"";display:inline-block;width:6px;height:1.1em;margin-right:7px;vertical-align:-.15em;border-radius:3px;background:linear-gradient(#ff7a45,#e03a10)}
+.pcard .tg{height:44px;border-radius:999px;position:relative;overflow:hidden}
+.pcard .tg:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,#0000 30%,#fff5 50%,#0000 70%);transform:translateX(-100%);animation:shine 3.5s infinite}
+@keyframes shine{60%,100%{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){.pcard .tg:after{animation:none}}
