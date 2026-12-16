@@ -72,6 +72,8 @@ function ensure(){
     await sql`alter table orders add column if not exists tg text not null default ''`;
     await sql`create table if not exists meta (key text primary key, value text)`;
     await sql`create table if not exists tg_verify (token text primary key, created bigint not null, tg_id text, username text not null default '', name text not null default '', phone text)`;
+    await sql`alter table tg_verify add column if not exists want text not null default ''`;
+    await sql`alter table tg_verify add column if not exists bad boolean not null default false`;
     const [{n}] = await sql`select count(*)::int as n from meta where key = 'seeded'`;
     if (!n) {
       const claimed = await sql`insert into meta (key, value) values ('seeded','1') on conflict do nothing returning key`;
@@ -143,6 +145,9 @@ async function ensureWebhook(host){
   if (r.ok) await sql`insert into meta (key, value) values (${key}, ${url}) on conflict (key) do update set value = excluded.value`;
 }
 const normPhone = v => "+" + String(v).replace(/\D/g, "");
+// national part of a number, so "012 345 678", "+855 12 345 678" and "85512345678" compare equal (Cambodia default)
+const natl = v => String(v).replace(/\D/g, "").replace(/^(00)?(855)?0*/, "");
+const samePhone = (a, b) => natl(a).length >= 7 && natl(a) === natl(b);
 async function handleTgUpdate(u){
   const m = u && u.message; if (!m || !m.from || m.chat?.type !== "private") return;
   const id = String(m.from.id), name = [m.from.first_name, m.from.last_name].filter(Boolean).join(" ");
@@ -155,8 +160,14 @@ async function handleTgUpdate(u){
   }
   if (m.contact) {
     if (String(m.contact.user_id) !== id) return reply("សូមចែករំលែកលេខទូរស័ព្ទផ្ទាល់ខ្លួនរបស់អ្នក។\nPlease share your own phone number (use the button).");
-    const r = await sql`update tg_verify set phone = ${normPhone(m.contact.phone_number)} where token = (select token from tg_verify where tg_id = ${id} and phone is null and created > ${Date.now() - 3600e3} order by created desc limit 1) returning token`;
-    return reply(r.length ? "✅ បានបញ្ជាក់លេខទូរស័ព្ទ! សូមត្រឡប់ទៅគេហទំព័រ ហើយចុច Buy now។\n✅ Phone verified! Go back to the website and press Buy now." : "សូមចុចប៊ូតុងផ្ទៀងផ្ទាត់ពីគេហទំព័រជាមុនសិន។\nPlease start from the website's verify button first.", {remove_keyboard:true});
+    const [row] = await sql`select token, want from tg_verify where tg_id = ${id} and phone is null and created > ${Date.now() - 3600e3} order by created desc limit 1`;
+    if (!row) return reply("សូមចុចប៊ូតុងផ្ទៀងផ្ទាត់ពីគេហទំព័រជាមុនសិន។\nPlease start from the website first.", {remove_keyboard:true});
+    if (!samePhone(m.contact.phone_number, row.want)) {
+      await sql`update tg_verify set bad = true where token = ${row.token}`;
+      return reply("❌ លេខនេះមិនត្រូវនឹងលេខដែលអ្នកបានបញ្ចូលក្នុងគេហទំព័រទេ។\nThis number doesn't match the one you entered on the website.", {remove_keyboard:true});
+    }
+    await sql`update tg_verify set phone = ${normPhone(m.contact.phone_number)} where token = ${row.token}`;
+    return reply("✅ បានបញ្ជាក់លេខទូរស័ព្ទ! សូមត្រឡប់ទៅគេហទំព័រ។\n✅ Phone verified! Go back to the website.", {remove_keyboard:true});
   }
 }
 const tgLabel = u => u ? (u.username ? `@${u.username}` : u.name) + ` (id ${u.id})` : "";
@@ -185,24 +196,24 @@ const actions = {
     return out;
   },
   async tgBot(){ return {bot: await botUsername()}; },
-  async tgStart(_, __, req){
+  async tgStart({phone}, __, req){
     const bot = await botUsername(); if (!bot) fail(400, "Telegram is not configured");
     await ensureWebhook(String(req.headers["x-forwarded-host"] || req.headers.host || ""));
     await sql`delete from tg_verify where created < ${Date.now() - 86400e3}`;
     const token = crypto.randomBytes(24).toString("base64url");
-    await sql`insert into tg_verify (token, created) values (${token}, ${Date.now()})`;
+    await sql`insert into tg_verify (token, created, want) values (${token}, ${Date.now()}, ${str(phone,40,"phone number")})`;
     return {bot, token};
   },
   async tgCheck({vtoken}){
-    const [r] = await sql`select phone, username, name from tg_verify where token = ${String(vtoken || "")} and phone is not null`;
-    return r ? {verified:true, phone:r.phone, username:r.username, name:r.name} : {verified:false};
+    const [r] = await sql`select phone, username, name, bad from tg_verify where token = ${String(vtoken || "")}`;
+    return r && r.phone ? {verified:true, phone:r.phone, username:r.username, name:r.name} : {verified:false, bad:!!(r && r.bad)};
   },
   async addOrder({name, phone, address, lines, vtoken}){
     const ls = await priceLines(lines), id = Date.now();
     let u = null;
     if (process.env.TELEGRAM_BOT_TOKEN) {   // bot configured: the phone must be verified through Telegram
       const [r] = await sql`delete from tg_verify where token = ${String(vtoken || "")} and phone is not null and created > ${id - 86400e3} returning tg_id, username, name, phone`;
-      if (!r) fail(400, "Please verify your phone number with Telegram first");
+      if (!r || !samePhone(r.phone, phone)) fail(400, "Please verify your phone number with Telegram first");
       u = {id:r.tg_id, username:r.username, name:r.name}; phone = r.phone;
     }
     await sql`insert into orders (id, date, customer, phone, address, tg, lines, total) values (${id}, ${id}, ${str(name,80,"name")}, ${str(phone,40,"phone number")}, ${str(address,200,"address")}, ${tgLabel(u)}, ${JSON.stringify(ls)}::jsonb, ${sumLines(ls)})`;

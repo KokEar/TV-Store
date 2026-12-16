@@ -227,33 +227,38 @@ function renderProducts(){
 const EMPTY = {
   cart:'<svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h10.2L20 7H6.2M9 20.5v.01M17 20.5v.01"/></svg>',
   sales:'<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>'};
-/* ---------- Telegram phone verification (bot asks the customer to share their contact) ---------- */
-let tgBot, vtoken = "", vphone = "", vpoll;   // tgBot: undefined = not asked yet, "" = bot not configured
+/* ---------- Telegram phone verification: the typed number must be shared back by the same person in the bot chat ---------- */
+let tgBot, vtoken = "", vphone = "", vpoll;   // tgBot: undefined = not asked yet, "" = bot not configured; vphone = number verified for vtoken
+const natl = v => String(v).replace(/\D/g, "").replace(/^(00)?(855)?0*/, "");
+const phoneOk = () => !!vphone && natl(vphone) === natl($("#phone").value);
 function tgStop(){ clearInterval(vpoll); vpoll = null; }
-async function tgVerifyStart(){
-  tgStop();
+function tgStatus(html){ const b = $("#tg-login"); b.hidden = !html; b.innerHTML = html || ""; }
+// Returns true when the typed phone is verified; otherwise opens the bot, waits, and runs onDone() once verified.
+async function tgVerifyPhone(onDone){
+  const phone = $("#phone").value.trim();
+  tgStop(); vtoken = ""; vphone = "";
   try {
-    const r = await api("tgStart", {}, true); vtoken = r.token; vphone = "";
-    openTelegram(`https://t.me/${r.bot}?start=${r.token}`);
-    tgWidget(true);
+    const r = await api("tgStart", {phone}, true); vtoken = r.token;
+    const app = `tg://resolve?domain=${r.bot}&start=${r.token}`, web = `https://t.me/${r.bot}?start=${r.token}`;
+    tgStatus(`<span>⏳ ${esc(t("tg_waiting"))}</span> <a href="${web}" target="_blank" rel="noopener">${esc(t("tg_open"))}</a>`);
+    location.href = app;
+    const t0 = Date.now();
     vpoll = setInterval(async () => {
-      try { const c = await api("tgCheck", {vtoken}, true); if (!c.verified) return; tgStop(); vphone = c.phone; $("#phone").value = c.phone; tgWidget(); } catch {}
+      if (Date.now() - t0 > 10 * 60 * 1000) { tgStop(); return tgStatus(""); }
+      try {
+        const c = await api("tgCheck", {vtoken}, true);
+        if (c.bad) { tgStop(); tgStatus(""); return notify(t("tg_needed"), t("tg_mismatch"), "error"); }
+        if (!c.verified) return;
+        tgStop(); vphone = c.phone; tgStatus("✅ " + t("tg_ok").replace("{n}", c.phone)); onDone();
+      } catch {}
     }, 2000);
-    setTimeout(() => { if (!vphone && vpoll) { tgStop(); tgWidget(); } }, 10 * 60 * 1000);
-  } catch { tgWidget(); notify(t("wrong"), t("try_again"), "error"); }
+  } catch { tgStatus(""); notify(t("wrong"), t("try_again"), "error"); }
 }
-async function tgWidget(waiting){
-  const box = $("#tg-login"); if (!box) return;
+async function tgWidget(){
   if (tgBot === undefined) { try { tgBot = (await api("tgBot", {}, true)).bot || ""; } catch { return; } }
-  $("#phone").readOnly = !!vphone;
-  if (!tgBot) { box.hidden = true; return; }
-  box.hidden = false;
-  if (vphone) { box.textContent = "✅ " + t("tg_ok").replace("{n}", vphone); return; }
-  box.textContent = "";
-  const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = waiting ? t("tg_waiting") : t("tg_verify");
-  b.addEventListener("click", tgVerifyStart);
-  box.appendChild(b);
+  if (!tgBot || !vpoll && !vphone) tgStatus("");
 }
+$("#phone").addEventListener("input", () => { if (vphone && !phoneOk()) { vphone = ""; vtoken = ""; tgStatus(""); } });
 function renderCart(){
   const ids = cartIds();
   $("#cart-items").innerHTML = ids.map(id => { const {p, v} = lineOf(id), n = cart[id]; return `
@@ -366,12 +371,13 @@ $("#checkout").addEventListener("click", async () => {
     if (!can("sell")) {                                   // customer: place an order for staff to confirm
       if (!can("buy")) return;
       const name = $("#customer").value.trim(), phone = $("#phone").value.trim(), address = $("#address").value.trim();
-      if (tgBot && !vphone) return notify(t("tg_needed"),t("tg_needed_text"),"warn");   // bot configured: phone must be verified via Telegram
       if (!name || !phone || !address) return notify(t("details"),t("details_text"),"warn");
+      if (tgBot === undefined) await tgWidget();
+      if (tgBot && !phoneOk()) { await tgVerifyPhone(() => $("#checkout").click()); return; }   // bot configured: the typed phone must be verified via Telegram first
       const km = I18N.km, items = cartIds().map(k => { const {p, v} = lineOf(k); return `• ${cart[k]} × ${p.brand} ${p.model}${v ? ` (${v.size}-inch)` : ""} — ${money(unit(p, v) * cart[k])}`; }).join("\n");
       const msg = km.order_msg.replace("{items}", items).replace("{total}", money(subtotal())).replace("{name}", name).replace("{phone}", phone).replace("{address}", address);
       const res = await api("addOrder", {name, phone, address, lines, vtoken});
-      cart = {}; $("#customer").value = ""; $("#phone").value = ""; $("#address").value = ""; vtoken = vphone = ""; tgWidget();
+      cart = {}; $("#customer").value = ""; $("#phone").value = ""; $("#address").value = ""; vtoken = vphone = ""; tgStatus("");
       saveAll(); await refresh();
       if (res.sent) return notify(t("placed"),t("placed_text"),"success");   // server already sent it to Telegram
       openTelegram(tgUrl(msg)); return;                                       // bot not configured: open Telegram with the message instead
