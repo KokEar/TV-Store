@@ -140,7 +140,7 @@ function show(v){
   $("#who").textContent = staff ? `${session.name} · ${t("role."+session.role)}` : t("welcome");
   $("#avatar").hidden = !staff; if (staff) $("#avatar").textContent = session.name[0].toUpperCase();
   $("#logout").hidden = !staff;
-  $("#login-btn").hidden = staff || v==="login";
+  $("#login-btn").hidden = true;   // staff sign in via /admin instead
   $("#cart-btn").hidden = v==="login" || !(can("sell")||can("buy"));
   $("#cart-btn").classList.toggle("on", v==="cart");
   renderTabbar(); render();
