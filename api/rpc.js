@@ -69,11 +69,7 @@ function ensure(){
     await sql`create table if not exists sales (id serial primary key, date bigint not null, seller text, customer text, items int not null, total numeric not null)`;
     await sql`create table if not exists orders (id bigint primary key, date bigint not null, customer text not null, phone text not null, status text not null default 'pending', lines jsonb not null, total numeric not null)`;
     await sql`alter table orders add column if not exists address text not null default ''`;
-    await sql`alter table orders add column if not exists tg text not null default ''`;
     await sql`create table if not exists meta (key text primary key, value text)`;
-    await sql`create table if not exists tg_verify (token text primary key, created bigint not null, tg_id text, username text not null default '', name text not null default '', phone text)`;
-    await sql`alter table tg_verify add column if not exists want text not null default ''`;
-    await sql`alter table tg_verify add column if not exists bad boolean not null default false`;
     const [{n}] = await sql`select count(*)::int as n from meta where key = 'seeded'`;
     if (!n) {
       const claimed = await sql`insert into meta (key, value) values ('seeded','1') on conflict do nothing returning key`;
@@ -122,63 +118,6 @@ async function priceLines(lines){
 const sumLines = ls => Math.round(ls.reduce((s, l) => s + l.price * l.qty, 0) * 100) / 100;
 
 /* ---- actions ---- */
-// Sends the new order to the shop's Telegram chat through a bot. Needs env TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID; returns false if not configured or it fails.
-let botName;
-async function botUsername(){
-  const token = process.env.TELEGRAM_BOT_TOKEN; if (!token) return "";
-  if (botName) return botName;
-  try { const j = await (await fetch(`https://api.telegram.org/bot${token}/getMe`)).json(); return j.ok ? (botName = j.result.username) : ""; } catch { return ""; }
-}
-/* Phone verification through the bot: the site opens t.me/<bot>?start=<token>, the bot asks the customer to share their own contact,
-   and Telegram's webhook tells us the verified phone number. Needs env TELEGRAM_BOT_TOKEN. */
-const tgSecret = () => crypto.createHash("sha256").update("tg-hook|" + process.env.TELEGRAM_BOT_TOKEN).digest("hex");
-async function tgCall(method, payload){
-  try { return await (await fetch(`https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}/${method}`, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(payload)})).json(); }
-  catch { return {ok:false}; }
-}
-async function ensureWebhook(host){
-  if (!host || /^(localhost|127\.|\[::1\]|192\.168\.)/.test(host)) return;
-  const url = `https://${host}/api/rpc`, key = "tg_webhook";
-  const [row] = await sql`select value from meta where key = ${key}`;
-  if (row && row.value === url) return;
-  const r = await tgCall("setWebhook", {url, secret_token:tgSecret(), allowed_updates:["message"]});
-  if (r.ok) await sql`insert into meta (key, value) values (${key}, ${url}) on conflict (key) do update set value = excluded.value`;
-}
-const normPhone = v => "+" + String(v).replace(/\D/g, "");
-// national part of a number, so "012 345 678", "+855 12 345 678" and "85512345678" compare equal (Cambodia default)
-const natl = v => String(v).replace(/\D/g, "").replace(/^(00)?(855)?0*/, "");
-const samePhone = (a, b) => natl(a).length >= 7 && natl(a) === natl(b);
-async function handleTgUpdate(u){
-  const m = u && u.message; if (!m || !m.from || m.chat?.type !== "private") return;
-  const id = String(m.from.id), name = [m.from.first_name, m.from.last_name].filter(Boolean).join(" ");
-  const reply = (text, markup) => tgCall("sendMessage", {chat_id:m.chat.id, text, reply_markup:markup});
-  const start = /^\/start\s+([\w-]{20,64})$/.exec(m.text || "");
-  if (start) {
-    const r = await sql`update tg_verify set tg_id = ${id}, username = ${m.from.username || ""}, name = ${name} where token = ${start[1]} and phone is null and created > ${Date.now() - 3600e3} returning token`;
-    if (!r.length) return reply("ការភ្ជាប់នេះផុតកំណត់ហើយ សូមត្រឡប់ទៅគេហទំព័រ ហើយចុចម្តងទៀត។\nThis link has expired, please go back to the website and try again.");
-    return reply("សូមចុចប៊ូតុងខាងក្រោម ដើម្បីបញ្ជាក់លេខទូរស័ព្ទរបស់អ្នក។\nTap the button below to verify your phone number.", {keyboard:[[{text:"📱 Share my phone number", request_contact:true}]], resize_keyboard:true, one_time_keyboard:true});
-  }
-  if (m.contact) {
-    if (String(m.contact.user_id) !== id) return reply("សូមចែករំលែកលេខទូរស័ព្ទផ្ទាល់ខ្លួនរបស់អ្នក។\nPlease share your own phone number (use the button).");
-    const [row] = await sql`select token, want from tg_verify where tg_id = ${id} and phone is null and created > ${Date.now() - 3600e3} order by created desc limit 1`;
-    if (!row) return reply("សូមចុចប៊ូតុងផ្ទៀងផ្ទាត់ពីគេហទំព័រជាមុនសិន។\nPlease start from the website first.", {remove_keyboard:true});
-    if (!samePhone(m.contact.phone_number, row.want)) {
-      await sql`update tg_verify set bad = true where token = ${row.token}`;
-      return reply("❌ លេខនេះមិនត្រូវនឹងលេខដែលអ្នកបានបញ្ចូលក្នុងគេហទំព័រទេ។\nThis number doesn't match the one you entered on the website.", {remove_keyboard:true});
-    }
-    await sql`update tg_verify set phone = ${normPhone(m.contact.phone_number)} where token = ${row.token}`;
-    return reply("✅ បានបញ្ជាក់លេខទូរស័ព្ទ! សូមត្រឡប់ទៅគេហទំព័រ។\n✅ Phone verified! Go back to the website.", {remove_keyboard:true});
-  }
-}
-const tgLabel = u => u ? (u.username ? `@${u.username}` : u.name) + ` (id ${u.id})` : "";
-async function notifyTelegram(name, phone, address, ls, tg){
-  const token = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chat) return false;
-  const items = ls.map(l => `• ${l.qty} × ${l.brand} ${l.model}${l.size ? ` (${l.size}-inch)` : ""} — $${Math.round(l.price*l.qty*100)/100}`).join("\n");
-  const text = `🛒 ការបញ្ជាទិញថ្មី\n${items}\nសរុប៖ $${sumLines(ls)}\nឈ្មោះ៖ ${name}\nលេខទូរស័ព្ទ៖ ${phone}\nអាសយដ្ឋាន៖ ${address}${tg ? `\nTelegram៖ ${tgLabel(tg)}` : ""}`;
-  try { const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({chat_id:chat, text})}); return r.ok; }
-  catch { return false; }
-}
 const actions = {
   async login({name, pass}){
     const [u] = await sql`select name, pass_hash, role from users where name = ${String(name || "").trim().toLowerCase()}`;
@@ -191,33 +130,14 @@ const actions = {
     const perms = PERMS[user.role];
     if (perms.includes("viewSales")) out.sales = await sql`select date::float8 as date, seller, customer, items, total::float8 as total from sales order by id`;
     else if (perms.includes("viewOwnSales")) out.sales = await sql`select date::float8 as date, seller, customer, items, total::float8 as total from sales where seller = ${user.name} order by id`;
-    if (perms.includes("viewOrders")) out.orders = await sql`select id::float8 as id, date::float8 as date, customer, phone, address, tg, status, lines, total::float8 as total from orders where status = 'pending' order by id`;
+    if (perms.includes("viewOrders")) out.orders = await sql`select id::float8 as id, date::float8 as date, customer, phone, address, status, lines, total::float8 as total from orders where status = 'pending' order by id`;
     if (perms.includes("manageUsers")) out.users = await sql`select name, role from users order by name`;
     return out;
   },
-  async tgBot(){ return {bot: await botUsername()}; },
-  async tgStart({phone}, __, req){
-    const bot = await botUsername(); if (!bot) fail(400, "Telegram is not configured");
-    await ensureWebhook(String(req.headers["x-forwarded-host"] || req.headers.host || ""));
-    await sql`delete from tg_verify where created < ${Date.now() - 86400e3}`;
-    const token = crypto.randomBytes(24).toString("base64url");
-    await sql`insert into tg_verify (token, created, want) values (${token}, ${Date.now()}, ${str(phone,40,"phone number")})`;
-    return {bot, token};
-  },
-  async tgCheck({vtoken}){
-    const [r] = await sql`select phone, username, name, bad from tg_verify where token = ${String(vtoken || "")}`;
-    return r && r.phone ? {verified:true, phone:r.phone, username:r.username, name:r.name} : {verified:false, bad:!!(r && r.bad)};
-  },
-  async addOrder({name, phone, address, lines, vtoken}){
+  async addOrder({name, phone, address, lines}){
     const ls = await priceLines(lines), id = Date.now();
-    let u = null;
-    if (process.env.TELEGRAM_BOT_TOKEN) {   // bot configured: the phone must be verified through Telegram
-      const [r] = await sql`delete from tg_verify where token = ${String(vtoken || "")} and phone is not null and created > ${id - 86400e3} returning tg_id, username, name, phone`;
-      if (!r || !samePhone(r.phone, phone)) fail(400, "Please verify your phone number with Telegram first");
-      u = {id:r.tg_id, username:r.username, name:r.name}; phone = r.phone;
-    }
-    await sql`insert into orders (id, date, customer, phone, address, tg, lines, total) values (${id}, ${id}, ${str(name,80,"name")}, ${str(phone,40,"phone number")}, ${str(address,200,"address")}, ${tgLabel(u)}, ${JSON.stringify(ls)}::jsonb, ${sumLines(ls)})`;
-    return {ok:true, sent: await notifyTelegram(name, phone, address, ls, u)};
+    await sql`insert into orders (id, date, customer, phone, address, lines, total) values (${id}, ${id}, ${str(name,80,"name")}, ${str(phone,40,"phone number")}, ${str(address,200,"address")}, ${JSON.stringify(ls)}::jsonb, ${sumLines(ls)})`;
+    return {ok:true};
   },
   async addSale({lines, discount, customer}, user){
     need(user, "sell");
@@ -313,16 +233,10 @@ module.exports = async (req, res) => {
   if (!sql) return res.status(500).json({error:"Database is not configured (missing DATABASE_URL)"});
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
-    if (body.update_id !== undefined) {   // Telegram bot webhook
-      const got = String(req.headers["x-telegram-bot-api-secret-token"] || "");
-      if (!process.env.TELEGRAM_BOT_TOKEN || got.length !== 64 || !crypto.timingSafeEqual(Buffer.from(got), Buffer.from(tgSecret()))) fail(403, "Forbidden");
-      await ensure(); await handleTgUpdate(body);
-      return res.status(200).json({ok:true});
-    }
     const fn = Object.hasOwn(actions, body.action) ? actions[body.action] : null;
     if (!fn) fail(400, "Unknown action");
     await ensure();
-    res.status(200).json(await fn(body, verify(body.token), req));
+    res.status(200).json(await fn(body, verify(body.token)));
   } catch (e) {
     if (e instanceof HttpError) return res.status(e.status).json({error:e.message});
     console.error(e);
