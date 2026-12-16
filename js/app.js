@@ -184,8 +184,8 @@ function tgLink(p){
 }
 // t.me is blocked on some networks: try the Telegram app link (tg://) first, fall back to the web link if the app doesn't open
 function openTelegram(webUrl){
-  const u = new URL(webUrl), m = u.pathname === "/share/url" ? null : u.pathname.slice(1), text = encodeURIComponent(u.searchParams.get("text")||"");
-  const app = m ? `tg://resolve?domain=${encodeURIComponent(m)}&text=${text}` : `tg://msg_url?url=${encodeURIComponent(u.searchParams.get("url")||"")}&text=${text}`;
+  const u = new URL(webUrl), m = u.pathname === "/share/url" ? null : u.pathname.slice(1), text = encodeURIComponent(u.searchParams.get("text")||""), start = u.searchParams.get("start");
+  const app = m ? `tg://resolve?domain=${encodeURIComponent(m)}&${start ? "start="+encodeURIComponent(start) : "text="+text}` : `tg://msg_url?url=${encodeURIComponent(u.searchParams.get("url")||"")}&text=${text}`;
   let left = false; const onHide = () => { left = true; };
   document.addEventListener("visibilitychange", onHide, {once:true}); window.addEventListener("blur", onHide, {once:true});
   location.href = app;
@@ -227,22 +227,6 @@ function renderProducts(){
 const EMPTY = {
   cart:'<svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h10.2L20 7H6.2M9 20.5v.01M17 20.5v.01"/></svg>',
   sales:'<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg>'};
-/* ---------- Telegram login (identifies the customer's Telegram account) ---------- */
-let tgUser = null, tgBot;   // tgBot: undefined = not asked yet, "" = bot not configured
-window.onTgAuth = u => { tgUser = u; tgWidget(); };
-async function tgWidget(){
-  const box = $("#tg-login"); if (!box) return;
-  if (can("sell")) { box.hidden = true; return; }
-  if (tgBot === undefined) { try { tgBot = (await api("tgBot", {}, true)).bot || ""; } catch { return; } }
-  if (!tgBot) { box.hidden = true; return; }
-  box.hidden = false;
-  if (tgUser) { box.textContent = "✅ " + t("tg_as").replace("{n}", tgUser.username ? "@"+tgUser.username : tgUser.first_name); return; }
-  if (box.querySelector("script,iframe")) return;
-  box.textContent = "";
-  const s = document.createElement("script"); s.async = true; s.src = "https://telegram.org/js/telegram-widget.js?22";
-  Object.entries({"telegram-login":tgBot, size:"large", onauth:"onTgAuth(user)", "request-access":"write"}).forEach(([k,v]) => s.setAttribute("data-"+k, v));
-  box.appendChild(s);
-}
 function renderCart(){
   const ids = cartIds();
   $("#cart-items").innerHTML = ids.map(id => { const {p, v} = lineOf(id), n = cart[id]; return `
@@ -262,7 +246,7 @@ function renderCart(){
   $("#subtotal").textContent = money(sub);
   $("#total").textContent = money(sub - disc);
   const buy = !can("sell");
-  $("#phone").hidden = !buy; $("#address").hidden = !buy; tgWidget();
+  $("#phone").hidden = !buy; $("#address").hidden = !buy;
   $("#customer").placeholder = buy ? t("your_name") : t("cust_opt");
   $("#checkout").textContent = (buy ? t("buy_now") : t("complete_sale")) + ` · ${money(sub - disc)}`;
 }
@@ -358,9 +342,10 @@ $("#checkout").addEventListener("click", async () => {
       if (!name || !phone || !address) return notify(t("details"),t("details_text"),"warn");
       const km = I18N.km, items = cartIds().map(k => { const {p, v} = lineOf(k); return `• ${cart[k]} × ${p.brand} ${p.model}${v ? ` (${v.size}-inch)` : ""} — ${money(unit(p, v) * cart[k])}`; }).join("\n");
       const msg = km.order_msg.replace("{items}", items).replace("{total}", money(subtotal())).replace("{name}", name).replace("{phone}", phone).replace("{address}", address);
-      const res = await api("addOrder", {name, phone, address, lines, tg:tgUser});
+      const res = await api("addOrder", {name, phone, address, lines});
       cart = {}; $("#customer").value = ""; $("#phone").value = ""; $("#address").value = "";
       saveAll(); await refresh();
+      if (res.bot) { notify(t("placed"),t("tg_start"),"success"); return openTelegram(`https://t.me/${res.bot}?start=o${res.id}`); }  // customer taps Start so the bot learns their @username
       if (res.sent) return notify(t("placed"),t("placed_text"),"success");   // server already sent it to Telegram
       openTelegram(tgUrl(msg)); return;                                       // bot not configured: open Telegram with the message instead
     }

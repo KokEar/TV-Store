@@ -126,24 +126,40 @@ async function botUsername(){
   if (botName) return botName;
   try { const j = await (await fetch(`https://api.telegram.org/bot${token}/getMe`)).json(); return j.ok ? (botName = j.result.username) : ""; } catch { return ""; }
 }
-// Verifies data from the Telegram Login Widget (HMAC with the bot token). Returns {id, username, name} or null.
-function verifyTg(d){
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  if (!token || !d || typeof d !== "object" || !d.hash || !d.id) return null;
-  const check = Object.keys(d).filter(k => k !== "hash").sort().map(k => `${k}=${d[k]}`).join("\n");
-  const good = crypto.createHmac("sha256", crypto.createHash("sha256").update(token).digest()).update(check).digest("hex");
-  if (String(d.hash).length !== good.length || !crypto.timingSafeEqual(Buffer.from(String(d.hash)), Buffer.from(good))) return null;
-  if (Date.now()/1000 - Number(d.auth_date) > 86400) return null;
-  return {id:String(d.id), username:String(d.username || ""), name:[d.first_name, d.last_name].filter(Boolean).join(" ")};
-}
-const tgLabel = u => u ? (u.username ? `@${u.username}` : u.name) + ` (id ${u.id})` : "";
-async function notifyTelegram(name, phone, address, ls, tg){
-  const token = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chat) return false;
-  const items = ls.map(l => `• ${l.qty} × ${l.brand} ${l.model}${l.size ? ` (${l.size}-inch)` : ""} — $${Math.round(l.price*l.qty*100)/100}`).join("\n");
-  const text = `🛒 ការបញ្ជាទិញថ្មី\n${items}\nសរុប៖ $${sumLines(ls)}\nឈ្មោះ៖ ${name}\nលេខទូរស័ព្ទ៖ ${phone}\nអាសយដ្ឋាន៖ ${address}${tg ? `\nTelegram៖ ${tgLabel(tg)}` : ""}`;
-  try { const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({chat_id:chat, text})}); return r.ok; }
+// Secret Telegram echoes back on every webhook call, so only Telegram can post to us. Derived from the bot token.
+const hookSecret = () => crypto.createHash("sha256").update("tg-hook|" + (process.env.TELEGRAM_BOT_TOKEN || "")).digest("hex").slice(0, 48);
+async function tgSend(chat_id, text){
+  const token = process.env.TELEGRAM_BOT_TOKEN; if (!token || !chat_id) return false;
+  try { const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({chat_id, text})}); return r.ok; }
   catch { return false; }
+}
+async function notifyTelegram(id, name, phone, address, ls){
+  const items = ls.map(l => `• ${l.qty} × ${l.brand} ${l.model}${l.size ? ` (${l.size}-inch)` : ""} — $${Math.round(l.price*l.qty*100)/100}`).join("\n");
+  return tgSend(process.env.TELEGRAM_CHAT_ID, `🛒 ការបញ្ជាទិញថ្មី #${id}\n${items}\nសរុប៖ $${sumLines(ls)}\nឈ្មោះ៖ ${name}\nលេខទូរស័ព្ទ៖ ${phone}\nអាសយដ្ឋាន៖ ${address}`);
+}
+// Points the bot's webhook at this deployment (once per server instance), so no manual setup is needed.
+let hookHost = "", hookFor = "";
+async function ensureHook(){
+  const token = process.env.TELEGRAM_BOT_TOKEN, url = hookHost && `https://${hookHost}/api/rpc`;
+  if (!token || !url || (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== "production") || hookFor === url || /^(localhost|127\.|192\.168\.)/.test(hookHost)) return;
+  try {
+    const info = await (await fetch(`https://api.telegram.org/bot${token}/getWebhookInfo`)).json();
+    if (!info.ok || info.result.url !== url) {
+      const r = await (await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({url, secret_token:hookSecret(), allowed_updates:["message"]})})).json();
+      if (!r.ok) return;
+    }
+    hookFor = url;
+  } catch {}
+}
+// Telegram webhook: the customer taps Start on the "t.me/<bot>?start=o<orderId>" link, which tells us their @username.
+async function telegramHook(update){
+  const m = update && update.message, mt = m && /^\/start o(\d{10,16})$/.exec(String(m.text || "").trim());
+  if (!mt || !m.from) return;
+  const id = mt[1], f = m.from, who = f.username ? `@${f.username}` : [f.first_name, f.last_name].filter(Boolean).join(" ");
+  const done = await sql`update orders set tg = ${who + " (id " + f.id + ")"} where id = ${id} and tg = '' returning customer`;   // first tap wins
+  if (!done.length) return tgSend(m.chat.id, "ការបញ្ជាទិញនេះត្រូវបានភ្ជាប់រួចហើយ។");
+  await tgSend(m.chat.id, "✅ អរគុណ! បុគ្គលិករបស់យើងនឹងទាក់ទងអ្នកក្នុងពេលឆាប់ៗ។");
+  await tgSend(process.env.TELEGRAM_CHAT_ID, `👤 អតិថិជន #${id} (${done[0].customer})៖ ${who}${f.username ? "" : ` (id ${f.id}, គ្មាន @username)`}`);
 }
 const actions = {
   async login({name, pass}){
@@ -162,12 +178,11 @@ const actions = {
     return out;
   },
   async tgBot(){ return {bot: await botUsername()}; },
-  async addOrder({name, phone, address, lines, tg}){
+  async addOrder({name, phone, address, lines}){
     const ls = await priceLines(lines), id = Date.now();
-    const u = verifyTg(tg);
-    if (process.env.TELEGRAM_BOT_TOKEN && tg && !u) fail(400, "Telegram login expired, please connect again");
-    await sql`insert into orders (id, date, customer, phone, address, tg, lines, total) values (${id}, ${id}, ${str(name,80,"name")}, ${str(phone,40,"phone number")}, ${str(address,200,"address")}, ${tgLabel(u)}, ${JSON.stringify(ls)}::jsonb, ${sumLines(ls)})`;
-    return {ok:true, sent: await notifyTelegram(name, phone, address, ls, u)};
+    await sql`insert into orders (id, date, customer, phone, address, tg, lines, total) values (${id}, ${id}, ${str(name,80,"name")}, ${str(phone,40,"phone number")}, ${str(address,200,"address")}, '', ${JSON.stringify(ls)}::jsonb, ${sumLines(ls)})`;
+    const sent = await notifyTelegram(id, name, phone, address, ls);
+    return {ok:true, id, sent, bot: sent ? (await ensureHook(), await botUsername()) : ""};
   },
   async addSale({lines, discount, customer}, user){
     need(user, "sell");
@@ -260,7 +275,13 @@ module.exports = async (req, res) => {
       return res.status(r.status).send(await r.text());
     } catch (e) { console.error(e); return res.status(502).json({error:"Can't reach the production server"}); }
   }
+  hookHost = String(req.headers["x-forwarded-host"] || req.headers.host || "");
   if (!sql) return res.status(500).json({error:"Database is not configured (missing DATABASE_URL)"});
+  if (req.headers["x-telegram-bot-api-secret-token"]) {   // Telegram webhook
+    if (!process.env.TELEGRAM_BOT_TOKEN || req.headers["x-telegram-bot-api-secret-token"] !== hookSecret()) return res.status(403).json({error:"forbidden"});
+    try { await ensure(); await telegramHook(typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body); } catch (e) { console.error(e); }
+    return res.status(200).json({ok:true});
+  }
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
     const fn = Object.hasOwn(actions, body.action) ? actions[body.action] : null;
