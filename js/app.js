@@ -22,7 +22,7 @@ const can = p => !!session && (PERMS[session.role] || []).includes(p);
 /* ---------- State ---------- */
 let users = [], products = [], sales = [], orders = [], loading = true;
 let cart = load("tv_cart", {});
-let mode = "all", brand = "All", editId = null, current = "shop";
+let mode = "all", brand = "All", sizeF = null, kwF = null, editId = null, current = "shop";
 const saveAll = () => store("tv_cart", cart);       // only the cart lives in the browser; everything else is in the shared database
 
 /* ---------- Message / confirm dialog ---------- */
@@ -161,14 +161,17 @@ function updateBadge(){
   const n = cartIds().reduce((a,id)=>a+cart[id],0), b = $("#badge");
   if (b) { b.textContent = n; b.hidden = !n; }
 }
+const sizeHit = (x, s) => { const m = String(x).match(/^(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)$/); return m ? +m[1] <= +s && +s <= +m[2] : String(x) === String(s); };
+const kwOk = p => !kwF || (p.kind==="accessory" && new RegExp(kwF.k, "i").test(p.brand+" "+p.model));
+const sizeOk = p => kwOk(p) && (!sizeF || (p.kind!=="accessory" && (hasV(p) ? p.variants.some(v => sizeHit(v.size, sizeF)) : sizeHit(p.size, sizeF))));
 const isMode = p => mode==="all" || (mode==="acc") === (p.kind==="accessory");
 function renderChips(){
   const bs = ["All", ...new Set(products.filter(p => p.kind!=="accessory").map(p => p.brand))], acc = mode==="acc";
-  $("#chips").innerHTML = bs.map(b => `<button class="chip ${!acc && b===brand?"on":""}" data-b="${esc(b)}">${esc(b)}</button>`).join("")
+  $("#chips").innerHTML = (sizeF ? `<button class="chip on" data-sz="">${esc(sizeF)}" ✕</button>` : "") + (kwF ? `<button class="chip on" data-kw="">${esc(kwF.l)} ✕</button>` : "") + bs.map(b => `<button class="chip ${!acc && b===brand?"on":""}" data-b="${esc(b)}">${esc(b)}</button>`).join("")
     + `<button class="chip ${acc?"on":""}" data-acc="1">${t("k.acc")}</button>`;
 }
 function renderSlider(){
-  const el = $("#slider"), list = products.filter(p => isMode(p) && (brand==="All"||p.brand===brand));
+  const el = $("#slider"), list = products.filter(p => isMode(p) && sizeOk(p) && (brand==="All"||p.brand===brand));
   const by = {}; list.filter(p => p.kind!=="accessory").forEach(p => (by[p.size] = by[p.size] || []).push(p));
   const cards = Object.keys(by).sort((x, y) => x - y).map(sz => { const g = by[sz], pr = g.map(eff), min = Math.min(...pr), multi = new Set(pr).size > 1, im = (g.find(p => p.image)||{}).image;
     return `<div class="sl-card"><span class="sl-tag">${multi ? g.length+"×" : "TV"}</span>${im ? `<img src="${esc(im)}" alt="">` : '<div class="sl-ph"></div>'}<div class="sl-info"><div class="sl-sz"><b>${sz}<sup>"</sup></b><small>${t("inch")}</small></div><div class="sl-price">${multi ? "<em>"+t("from")+"</em> " : ""}${money(min)}</div></div></div>`; });
@@ -209,7 +212,8 @@ function tags(p){
 }
 function renderProducts(){
   const q = $("#search").value.toLowerCase();
-  const list = products.filter(p => isMode(p) && (brand==="All"||p.brand===brand) && (p.brand+" "+p.model).toLowerCase().includes(q));
+  if (sizeF) products.forEach(p => { if (hasV(p)) { const m = p.variants.find(v => sizeHit(v.size, sizeF)); if (m) sizeSel[p.id] = m.size; } });
+  const list = products.filter(p => isMode(p) && sizeOk(p) && (brand==="All"||p.brand===brand) && (p.brand+" "+p.model).toLowerCase().includes(q));
   $("#products").innerHTML = list.map(p => { const v = curV(p), k = keyOf(p), n = cart[k]||0; return `
     <article class="item pcard">
       <div class="pic">${p.discount ? `<span class="off badge">${discLabel(p)}</span>` : ""}${(v ? v.size : p.size) && p.kind!=="accessory" ? `<span class="sz">${esc(String(v ? v.size : p.size))}<i>"</i></span>` : ""}${picInner(p)}
@@ -293,11 +297,14 @@ function renderUsers(){
 document.addEventListener("click", e => {
   const btn = e.target.closest("button"); if (!btn) return;
   const d = btn.dataset;
-  if (d.b) { brand = d.b; mode = brand==="All" ? "all" : "tv"; render(); }
-  if (d.acc) { mode = "acc"; brand = "All"; render(); }
+  if (d.sz !== undefined) { sizeF = d.sz || null; kwF = null; if (sizeF) { brand = "All"; mode = "tv"; $("#search").value = ""; } else if (mode==="tv" && brand==="All") mode = "all"; show("shop"); scrollTo({top:0, behavior:"smooth"}); return; }
+  if (d.kw !== undefined) { kwF = d.kw ? {k:d.kw, l:btn.textContent.trim()} : null; sizeF = null; if (kwF) { brand = "All"; mode = "acc"; $("#search").value = ""; } else if (mode==="acc") mode = "all"; show("shop"); scrollTo({top:0, behavior:"smooth"}); return; }
+  if (d.b) { sizeF = null; kwF = null; brand = d.b; mode = brand==="All" ? "all" : "tv"; render(); }
+  if (d.acc) { sizeF = null; kwF = null; mode = "acc"; brand = "All"; render(); }
   if (d.add && (can("sell")||can("buy"))) { cart[d.add] = (cart[d.add]||0)+1; saveAll(); render(); }
   if (d.dec) { if(--cart[d.dec] <= 0) delete cart[d.dec]; saveAll(); render(); }
   if (d.rm) { delete cart[d.rm]; saveAll(); render(); }
+  if (d.view) { sizeF = null; kwF = null; }
   if (d.view==="catalog") { mode = "acc"; brand = "All"; show("shop"); }
   else if (d.view) { if (d.view==="shop") { mode = "all"; brand = "All"; } show(d.view); }
   if (d.edit && can("manageProducts")) {

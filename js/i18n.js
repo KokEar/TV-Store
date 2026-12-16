@@ -38,9 +38,11 @@ const I18N = {
     "mig_text":"This browser has product and sales data from before the shared database.\n\nUpload it now so every account sees it? (Replaces the default product list.)","mig_ok":"Upload","not_now":"Not now","mig_done_text":"Every account now sees this data.",
     "order_msg":"Hello, I would like to order:\n{items}\nTotal: {total}\nName: {name}\nPhone: {phone}\nAddress: {address}",
     "ann_1":"Free installation in Phnom Penh","ann_2":"Fast delivery in Phnom Penh & provinces",
+    "ft_about":"Genuine STV Smart TVs from 32\" to 90\". Free installation and delivery in Phnom Penh.","ft_products":"Products","ft_contact":"Contact / Support","ft_follow":"Follow us","ft_loc":"Phnom Penh, Cambodia","ft_warranty":"100% brand new · 1 year warranty",
     "tg_msg":"Hello, I'm interested in {name} ({price})",
   },
   km: {
+    "ft_about":"Smart TV ម៉ាក STV គ្រប់ទំហំ ពី 32\" ដល់ 90\"។ ដឹកជញ្ជូនរហ័ស និងដំឡើងឥតគិតថ្លៃក្នុងភ្នំពេញ។","ft_products":"ផលិតផល","ft_contact":"ទំនាក់ទំនង / ជំនួយ","ft_follow":"តាមដានយើង","ft_loc":"ភ្នំពេញ កម្ពុជា","ft_warranty":"ជានាទំនិញថ្មី ១០០% · ជានា ១ឆ្នាំ",
     "ann_1":"ដំឡើងឥតគិតថ្លៃក្នុងភ្នំពេញ","ann_2":"ដឹកជញ្ជូនរហ័ស ភ្នំពេញ និងតាមខេត្ត",
     "promo_kicker":"ពេលវេលាកំណត់","promo_title":"ទូរទស្សន៍បញ្ចុះតម្លៃ","promo_cta":"មើលការបញ្ចុះតម្លៃទាំងអស់","promo_add":"ដាក់ក្នុងកន្ត្រក","promo_added":"បានដាក់ ✓","promo_save":"សន្សំ {amt}","close":"បិទ",
     "t.login":"ចូលគណនីបុគ្គលិក","t.shop":"ហាងទូរទស្សន៍","t.cart":"កន្ត្រករបស់អ្នក","t.sales":"ប្រវត្តិលក់","t.products":"គ្រប់គ្រងផលិតផល","t.users":"គ្រប់គ្រងអ្នកប្រើ","t.orders":"ការបញ្ជាទិញរបស់អតិថិជន",
