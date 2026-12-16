@@ -22,7 +22,7 @@ const can = p => !!session && (PERMS[session.role] || []).includes(p);
 /* ---------- State ---------- */
 let users = [], products = [], sales = [], orders = [], loading = true;
 let cart = load("tv_cart", {});
-let mode = "tv", brand = "All", editId = null, current = "shop";
+let mode = "all", brand = "All", editId = null, current = "shop";
 const saveAll = () => store("tv_cart", cart);       // only the cart lives in the browser; everything else is in the shared database
 
 /* ---------- Message / confirm dialog ---------- */
@@ -126,7 +126,7 @@ function renderTabbar(){
   const bar = $("#tabbar");
   bar.hidden = current==="login";
   bar.innerHTML = tabs().map(tb =>
-    `<button data-view="${tb.v}" class="${(tb.v==="catalog" ? current==="shop"&&mode==="acc" : tb.v==="shop" ? current==="shop"&&mode==="tv" : tb.v===current)?"active":""}"><svg viewBox="0 0 24 24">${ICON[tb.v]}</svg><small>${t("tab."+tb.v)}</small></button>`).join("");
+    `<button data-view="${tb.v}" class="${(tb.v==="catalog" ? current==="shop"&&mode==="acc" : tb.v==="shop" ? current==="shop"&&mode!=="acc" : tb.v===current)?"active":""}"><svg viewBox="0 0 24 24">${ICON[tb.v]}</svg><small>${t("tab."+tb.v)}</small></button>`).join("");
 }
 function show(v){
   if (v !== "login" && v !== "cart" && !tabs().some(x => x.v === v)) v = "shop";
@@ -147,7 +147,7 @@ function show(v){
 
 /* ---------- Renderers ---------- */
 function render(){
-  if (current==="shop") { renderChips(); renderProducts(); }
+  if (current==="shop") { renderChips(); renderSlider(); renderProducts(); }
   if (current==="cart") renderCart();
   if (current==="sales") renderSales();
   if (current==="products") { renderManageProducts(); setPrev(pf); }
@@ -159,10 +159,20 @@ function updateBadge(){
   const n = cartIds().reduce((a,id)=>a+cart[id],0), b = $("#badge");
   if (b) { b.textContent = n; b.hidden = !n; }
 }
-const isMode = p => (mode==="acc") === (p.kind==="accessory");
+const isMode = p => mode==="all" || (mode==="acc") === (p.kind==="accessory");
 function renderChips(){
-  const bs = ["All", ...new Set(products.filter(isMode).map(p => p.brand))];
-  $("#chips").innerHTML = bs.map(b => `<button class="chip ${b===brand?"on":""}" data-b="${esc(b)}">${esc(b)}</button>`).join("");
+  const bs = ["All", ...new Set(products.filter(p => p.kind!=="accessory").map(p => p.brand))], acc = mode==="acc";
+  $("#chips").innerHTML = bs.map(b => `<button class="chip ${!acc && b===brand?"on":""}" data-b="${esc(b)}">${esc(b)}</button>`).join("")
+    + `<button class="chip ${acc?"on":""}" data-acc="1">${t("k.acc")}</button>`;
+}
+function renderSlider(){
+  const el = $("#slider"), list = products.filter(p => isMode(p) && (brand==="All"||p.brand===brand));
+  const by = {}; list.filter(p => p.kind!=="accessory").forEach(p => (by[p.size] = by[p.size] || []).push(p));
+  const cards = Object.keys(by).sort((x, y) => x - y).map(sz => { const g = by[sz], pr = g.map(eff), min = Math.min(...pr), multi = new Set(pr).size > 1, im = (g.find(p => p.image)||{}).image;
+    return `<div class="sl-card"><span class="sl-tag">${multi ? g.length+"×" : "TV"}</span>${im ? `<img src="${esc(im)}" alt="">` : '<div class="sl-ph"></div>'}<div class="sl-info"><div class="sl-sz"><b>${sz}<sup>"</sup></b><small>${t("inch")}</small></div><div class="sl-price">${multi ? "<em>"+t("from")+"</em> " : ""}${money(min)}</div></div></div>`; });
+  if (mode!=="tv") list.filter(p => p.kind==="accessory").forEach(p => { const v = p.variants && p.variants.length ? p.variants.map(x => x.price) : null;
+    cards.push(`<div class="sl-card">${p.image ? `<img src="${esc(p.image)}" alt="">` : '<div class="sl-ph"></div>'}<div class="sl-info"><b class="sl-name">${esc(p.model)}</b><div class="sl-price">${v ? "<em>"+t("from")+"</em> "+money(Math.min(...v)) : money(eff(p))}</div></div></div>`); });
+  el.hidden = !cards.length; el.innerHTML = cards.join("");
 }
 const TG_ICON = '<svg viewBox="0 0 24 24"><path d="M21.5 4.2 2.9 11.4c-1.3.5-1.2 1.2-.2 1.5l4.8 1.5 1.8 5.6c.2.6.1.8.7.8.5 0 .7-.2 1-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.1-14.8c.3-1.2-.5-1.8-1.4-1.3zM8.3 13.6l9.4-5.9c.4-.3.8-.1.5.2l-7.8 7-.3 3.3z"/></svg>';
 const CART_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.4a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 7H6"/><path d="M13 8.5v5M10.5 11h5"/></svg>';
@@ -189,7 +199,7 @@ function renderProducts(){
       <div class="info">
         <small class="brand">${esc(p.brand)}</small>
         <h3>${esc(p.model)}</h3>
-        ${v ? `<select class="vsel" data-sel="${p.id}" aria-label="${t("inch")}">${p.variants.map(x => `<option value="${x.size}"${String(x.size)===String(v.size)?" selected":""}>${x.size}"</option>`).join("")}</select>` : ""}
+        ${v ? `<select class="vsel" data-sel="${p.id}" aria-label="${t("inch")}">${p.variants.map(x => `<option value="${x.size}"${String(x.size)===String(v.size)?" selected":""}>${x.size}" · ${money(x.price)}</option>`).join("")}</select>` : ""}
         <div class="tags">${tags(p)}</div>${p.description ? `<p class="desc">${esc(descText(p.description))}</p>` : ""}
         <div class="foot"><span class="price">${money(unit(p, v))}${p.discount ? ` <s class="was">${money(v ? v.price : p.price)}</s>` : ""}</span></div>
         <a class="tg" href="${tgLink(p)}" target="_blank" rel="noopener" aria-label="${t("chat_tg")}" title="${t("chat_tg")}">${TG_ICON}<span>${t("chat_tg")}</span></a>
@@ -263,12 +273,13 @@ function renderUsers(){
 document.addEventListener("click", e => {
   const btn = e.target.closest("button"); if (!btn) return;
   const d = btn.dataset;
-  if (d.b) { brand = d.b; render(); }
+  if (d.b) { brand = d.b; mode = brand==="All" ? "all" : "tv"; render(); }
+  if (d.acc) { mode = "acc"; brand = "All"; render(); }
   if (d.add && (can("sell")||can("buy"))) { cart[d.add] = (cart[d.add]||0)+1; saveAll(); render(); }
   if (d.dec) { if(--cart[d.dec] <= 0) delete cart[d.dec]; saveAll(); render(); }
   if (d.rm) { delete cart[d.rm]; saveAll(); render(); }
   if (d.view==="catalog") { mode = "acc"; brand = "All"; show("shop"); }
-  else if (d.view) { if (d.view==="shop") { mode = "tv"; brand = "All"; } show(d.view); }
+  else if (d.view) { if (d.view==="shop") { mode = "all"; brand = "All"; } show(d.view); }
   if (d.edit && can("manageProducts")) {
     const p = byId(d.edit); editId = p.id;
     $("#p-brand").value=p.brand; $("#p-model").value=p.model; $("#p-kind").value=p.kind||"tv"; $("#p-size").value=p.size||""; $("#p-vrows").innerHTML=(p.variants||[]).map(v=>varRow(v.size,v.price)).join(""); kindUI(); $("#p-price").value=p.price; $("#p-desc").value=p.description||""; pImage=undefined; setPrev(p.image||"");
@@ -465,3 +476,23 @@ async function offerMigration(){
   api("migrate", {products:lp, sales:load("tv_sales", []), orders:load("tv_orders", [])})
     .then(() => { localStorage.setItem("tv_migrated", "1"); notify(t("up_done"),t("mig_done_text"),"success"); refresh(); }, () => {});
 }
+
+// slider: mouse wheel scrolls sideways, click-drag to pan (scrollbar is hidden)
+(() => { const el = document.getElementById("slider"); if (!el) return; let down = false, x0 = 0, s0 = 0;
+  el.addEventListener("wheel", e => { if (el.scrollWidth > el.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); el.scrollLeft += e.deltaY; } }, {passive:false});
+  el.addEventListener("pointerdown", e => { if (e.pointerType !== "mouse") return; down = true; x0 = e.clientX; s0 = el.scrollLeft; });
+  addEventListener("pointermove", e => { if (!down) return; const d = e.clientX - x0; if (Math.abs(d) > 4) el.classList.add("drag"); el.scrollLeft = s0 - d; });
+  addEventListener("pointerup", () => { down = false; el.classList.remove("drag"); });
+})();
+
+// slider: gentle auto-scroll left -> right, bounces at the ends, pauses while touched/hovered
+(() => { const el = document.getElementById("slider"); if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let pos = 0, dir = 1, hold = false, resume = 0;
+  const pause = () => { hold = true; clearTimeout(resume); }, go = (ms = 1500) => { clearTimeout(resume); resume = setTimeout(() => { pos = el.scrollLeft; hold = false; }, ms); };
+  el.addEventListener("mouseenter", pause); el.addEventListener("mouseleave", () => go(300));
+  el.addEventListener("touchstart", pause, {passive:true}); el.addEventListener("touchend", () => go(2500), {passive:true});
+  el.addEventListener("wheel", () => { pause(); go(2500); }, {passive:true});
+  (function tick() { const max = el.scrollWidth - el.clientWidth;
+    if (!hold && max > 0 && !el.hidden) { pos += dir * 0.6; if (pos >= max) { pos = max; dir = -1; } else if (pos <= 0) { pos = 0; dir = 1; } el.scrollLeft = pos; }
+    requestAnimationFrame(tick); })();
+})();
