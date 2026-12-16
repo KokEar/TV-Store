@@ -37,9 +37,11 @@ const I18N = {
     "up_done":"Upload complete","up_done_text":"All devices now show this data.",
     "mig_text":"This browser has product and sales data from before the shared database.\n\nUpload it now so every account sees it? (Replaces the default product list.)","mig_ok":"Upload","not_now":"Not now","mig_done_text":"Every account now sees this data.",
     "order_msg":"Hello, I would like to order:\n{items}\nTotal: {total}\nName: {name}\nPhone: {phone}\nAddress: {address}",
+    "ann_1":"Free installation in Phnom Penh","ann_2":"Fast delivery in Phnom Penh & provinces",
     "tg_msg":"Hello, I'm interested in {name} ({price})",
   },
   km: {
+    "ann_1":"ដំឡើងឥតគិតថ្លៃក្នុងភ្នំពេញ","ann_2":"ដឹកជញ្ជូនរហ័ស ភ្នំពេញ និងតាមខេត្ត",
     "promo_kicker":"ពេលវេលាកំណត់","promo_title":"ទូរទស្សន៍បញ្ចុះតម្លៃ","promo_cta":"មើលការបញ្ចុះតម្លៃទាំងអស់","promo_add":"ដាក់ក្នុងកន្ត្រក","promo_added":"បានដាក់ ✓","promo_save":"សន្សំ {amt}","close":"បិទ",
     "t.login":"ចូលគណនីបុគ្គលិក","t.shop":"ហាងទូរទស្សន៍","t.cart":"កន្ត្រករបស់អ្នក","t.sales":"ប្រវត្តិលក់","t.products":"គ្រប់គ្រងផលិតផល","t.users":"គ្រប់គ្រងអ្នកប្រើ","t.orders":"ការបញ្ជាទិញរបស់អតិថិជន",
     "k.tv":"ទូរទស្សន៍","inch":"អ៊ីញ","from":"ចាប់ពី","var_title":"តម្លៃតាមទំហំទូរទស្សន៍","var_hint":"ស្រេចចិត្ត។ បន្ថែមតម្លៃសម្រាប់ទំហំនីមួយៗ (ឧ. ជើងព្យួរ 32\" = $8, 50-60\" = $15)។ អាចប្រើទំហំតែមួយ ឬចន្លោះដូច 50-60។ អតិថិជនជ្រើសអ៊ីញដើម្បីមើលតម្លៃ។","add_size":"+ បន្ថែមទំហំ","k.acc":"គ្រឿងបន្ថែម","no_acc":"មិនទាន់មានគ្រឿងបន្ថែមទេ","tab.shop":"ទំព័រដើម","tab.catalog":"គ្រឿងបន្ថែម","tab.cart":"កន្ត្រក","tab.orders":"បញ្ជាទិញ","tab.sales":"ការលក់","tab.products":"ផលិតផល","tab.users":"អ្នកប្រើ",

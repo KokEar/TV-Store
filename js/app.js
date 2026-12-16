@@ -134,10 +134,11 @@ function show(v){
   current = v;
   document.querySelectorAll(".view").forEach(x => x.classList.remove("active"));
   $("#view-"+v).classList.add("active");
-  $("#title").textContent = t("t."+v);
-  $("#title-wrap").hidden = v === "shop" && session.role === "customer";   // on the home page the logo replaces the title text
   const staff = session.role !== "customer";
-  $("#who").textContent = staff ? `${session.name} · ${t("role."+session.role)}` : t("welcome");
+  const brand = v === "shop" && !staff;   // customer home: brand name beside the logo
+  $("#title").textContent = brand ? "Smart TV" : t("t."+v);
+  $("#title-wrap").hidden = false;
+  $("#who").textContent = brand ? "Cambodia" : staff ? `${session.name} · ${t("role."+session.role)}` : t("welcome");
   $("#avatar").hidden = !staff; if (staff) $("#avatar").textContent = session.name[0].toUpperCase();
   $("#logout").hidden = !staff;
   $("#login-btn").hidden = true;   // staff sign in via /admin instead

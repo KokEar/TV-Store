@@ -6,6 +6,12 @@ body{font:16px/1.4 "Inter",system-ui,-apple-system,"Segoe UI",sans-serif;backgro
   -webkit-font-smoothing:antialiased}
 @media(min-width:520px){body{border-left:1px solid var(--line);border-right:1px solid var(--line)}}
 
+/* announcement bar */
+.annbar{background:#0d4fc2;color:#fff;font-size:.8rem;padding:9px 16px;display:flex;justify-content:space-between;align-items:center;gap:6px 16px;flex-wrap:wrap}
+.annbar a{color:#fff;text-decoration:none}
+.annbar b{margin:0 8px;opacity:.7;font-weight:400}
+.ann-l,.ann-r{display:flex;align-items:center;flex-wrap:wrap}
+@media(max-width:560px){.annbar{font-size:.72rem;padding:7px 12px}.annbar b{margin:0 5px}}
 /* header */
 .topbar{position:sticky;top:0;z-index:5;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;background:#fff;border-bottom:1px solid var(--line)}
 .who-wrap{display:flex;align-items:center;gap:10px}
