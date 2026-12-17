@@ -495,7 +495,7 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
   addEventListener("pointerup", () => { down = false; el.classList.remove("drag"); });
 })();
 
-// slider: gentle auto-scroll left -> right, bounces at the ends, pauses while touched/hovered
+// slider: gentle auto-scroll left -> right, bounces at the ends, pauses while touched/hovered or while a popup dialog is open
 (() => { const el = document.getElementById("slider"); if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   let pos = 0, dir = 1, hold = false, resume = 0;
   const pause = () => { hold = true; clearTimeout(resume); }, go = (ms = 1500) => { clearTimeout(resume); resume = setTimeout(() => { pos = el.scrollLeft; hold = false; }, ms); };
@@ -503,7 +503,7 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
   el.addEventListener("touchstart", pause, {passive:true}); el.addEventListener("touchend", () => go(2500), {passive:true});
   el.addEventListener("wheel", () => { pause(); go(2500); }, {passive:true});
   (function tick() { const max = el.scrollWidth - el.clientWidth;
-    if (!hold && max > 0 && !el.hidden) { pos += dir * 0.6; if (pos >= max) { pos = max; dir = -1; } else if (pos <= 0) { pos = 0; dir = 1; } el.scrollLeft = pos; }
+    if (!hold && max > 0 && !el.hidden && !document.querySelector("dialog[open]")) { pos += dir * 0.6; if (pos >= max) { pos = max; dir = -1; } else if (pos <= 0) { pos = 0; dir = 1; } el.scrollLeft = pos; }
     requestAnimationFrame(tick); })();
 })();
 
@@ -536,7 +536,8 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
     fill(); if (!items.length) return;
     idx = 0; dlg.showModal(); track.scrollLeft = 0; mark(); run();
   }
-  const close = () => { clearInterval(timer); dlg.classList.add("out"); setTimeout(() => { dlg.close(); dlg.classList.remove("out"); }, 200); };
+  const close = () => { if (dlg.classList.contains("out")) return; clearInterval(timer); dlg.classList.add("out"); setTimeout(() => { dlg.close(); dlg.classList.remove("out"); }, 350); };
+  dlg.addEventListener("cancel", e => { e.preventDefault(); close(); });
   $("#promo-close").addEventListener("click", close);
   $("#promo-cta").addEventListener("click", () => { close(); });
   dlg.addEventListener("click", e => {
