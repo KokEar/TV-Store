@@ -556,6 +556,6 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
   // Right after load, as soon as products are in (cached ones count)
   if (session.role !== "customer") return;
   const start = Date.now();
-  if (loading) api("promo", {}, true).then(r => { early = r.products || []; }, () => {});
-  (function wait(){ if (loading && !early) return setTimeout(wait, 100); setTimeout(open, Math.max(0, 250 - (Date.now() - start))); })();
+  if (loading) Promise.resolve(window.__promo || api("promo", {}, true).catch(() => null)).then(r => { if (r && Array.isArray(r.products)) early = r.products; });
+  (function wait(){ if (loading && !early) return setTimeout(wait, 100); setTimeout(open, Math.max(0, 100 - (Date.now() - start))); })();
 })();

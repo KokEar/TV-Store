@@ -167,6 +167,9 @@
   <button type="button" class="pcta" id="promo-cta"><span data-i18n="promo_cta"></span><i></i></button>
   <div class="pbar"><b id="promo-bar"></b></div>
 </dialog>
+<script>/* first visit: start the small hot-deals request now, before the app scripts have even loaded */
+if (!localStorage.getItem("tv_products")) { var u = /^(localhost|127\.0\.0\.1|\[::1\]|192\.168\.)/.test(location.hostname) ? "https://smart-tv-store.vercel.app/api/rpc" : "/api/rpc";
+  window.__promo = fetch(u, {method:"POST", headers:{"content-type":"application/json"}, body:'{"action":"promo"}'}).then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; }); }</script>
 <script src="/js/data.js"></script>
 <script src="/js/i18n.js"></script>
 <script src="/js/app.js"></script>
