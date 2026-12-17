@@ -509,7 +509,7 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
     requestAnimationFrame(tick); })();
 })();
 
-/* ---------- Promo popup: hot deals, opens ~1s after the site loads (customers, once per visit) ---------- */
+/* ---------- Promo popup: hot deals, opens right after the site loads (customers, once per visit) ---------- */
 (() => {
   const dlg = document.getElementById("promo-dlg"); if (!dlg) return;
   const track = $("#promo-track"), dots = $("#promo-dots"), bar = $("#promo-bar"), AUTO = 2500;
@@ -552,8 +552,8 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
   dlg.addEventListener("close", () => { clearInterval(timer); render(); });
   track.addEventListener("scroll", () => { const i = Math.round(track.scrollLeft / track.clientWidth); if (i !== idx && i >= 0 && i < items.length) { idx = i; mark(); } }, {passive:true});
   ["pointerdown","wheel"].forEach(ev => track.addEventListener(ev, () => { clearInterval(timer); bar.style.animation = "none"; }, {passive:true}));
-  // ~1 second after load, as soon as products are in (cached ones count)
+  // Right after load, as soon as products are in (cached ones count)
   if (session.role !== "customer") return;
   const start = Date.now();
-  (function wait(){ if (loading) return setTimeout(wait, 300); setTimeout(open, Math.max(0, 800 - (Date.now() - start))); })();
+  (function wait(){ if (loading) return setTimeout(wait, 100); setTimeout(open, Math.max(0, 250 - (Date.now() - start))); })();
 })();
