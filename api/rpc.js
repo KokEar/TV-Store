@@ -99,8 +99,10 @@ const cleanVariants = (v, kind) => {
 };
 const need = (user, perm) => { if (!user) fail(401, "Please log in"); if (!(PERMS[user.role] || []).includes(perm)) fail(403, "Not allowed"); };
 
-async function allProducts(){
-  const rows = await sql`select id, brand, model, size, price::float8 as price, discount::float8 as discount, dtype, description, image, kind, variants from products order by id`;
+async function allProducts(onlyDiscounted = false){
+  const rows = onlyDiscounted
+    ? await sql`select id, brand, model, size, price::float8 as price, discount::float8 as discount, dtype, description, image, kind, variants from products where discount > 0 order by id`
+    : await sql`select id, brand, model, size, price::float8 as price, discount::float8 as discount, dtype, description, image, kind, variants from products order by id`;
   return rows.map(r => ({id:r.id, brand:r.brand, model:r.model, size:r.size, price:r.price, discount:r.discount, dtype:r.dtype, description:r.description || "", image:r.image || "", kind:r.kind || "tv", variants:Array.isArray(r.variants) ? r.variants : []}));
 }
 async function priceLines(lines){
@@ -124,6 +126,7 @@ const actions = {
     if (!u || !checkPass(String(pass || ""), u.pass_hash)) fail(401, "Wrong username or password");
     return {name:u.name, role:u.role, token:sign({n:u.name, r:u.role, e:Date.now() + TOKEN_TTL})};
   },
+  async promo(){ return {products: await allProducts(true)}; },   // small + public: lets the hot-deals popup open before the full catalogue arrives
   async state(_, user){
     const out = {products: await allProducts()};
     if (!user) return out;

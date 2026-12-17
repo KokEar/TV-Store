@@ -514,6 +514,7 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
   const dlg = document.getElementById("promo-dlg"); if (!dlg) return;
   const track = $("#promo-track"), dots = $("#promo-dots"), bar = $("#promo-bar"), AUTO = 2500;
   let idx = 0, timer = 0, items = [];
+  let early = null;   // discounted products fetched on their own, so the popup need not wait for the whole catalogue
   const saved = p => { const v = curV(p); return (v ? v.price : p.price) - unit(p, v); };
   function go(i, smooth = true){ idx = (i + items.length) % items.length;
     track.scrollTo({left: idx * track.clientWidth, behavior: smooth ? "smooth" : "auto"}); mark(); }
@@ -521,8 +522,8 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
   function run(){ clearInterval(timer); bar.style.animation = "none"; void bar.offsetWidth;
     if (items.length < 2) return; bar.style.animation = `pbar ${AUTO}ms linear infinite`;
     timer = setInterval(() => go(idx + 1), AUTO); }
-  function fill(){
-    items = products.filter(p => p.discount > 0 && saved(p) > 0).sort((a,b) => saved(b)/(b.price||1) - saved(a)/(a.price||1)).slice(0, 8);
+  function fill(src){
+    items = src.filter(p => p.discount > 0 && saved(p) > 0).sort((a,b) => saved(b)/(b.price||1) - saved(a)/(a.price||1)).slice(0, 8);
     track.innerHTML = items.map(p => { const v = curV(p), pct = Math.round(saved(p) / (v ? v.price : p.price) * 100); return `
       <article class="pslide">
         <div class="ppic"><span class="pbadge">-${pct}<small>%</small></span>${p.image && p.kind!=="accessory" ? `<div class="ptv"><div class="pscr"><img src="${esc(p.image)}" alt="${esc(p.brand+" "+p.model)}"></div><i class="pstand"></i></div>` : picInner(p)}</div>
@@ -535,7 +536,7 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
   }
   function open(){
     if (dlg.open || document.querySelector("dialog[open]") || current !== "shop") return;
-    fill(); if (!items.length) return;
+    fill(loading && early ? early : products); if (!items.length) return;
     idx = 0; dlg.showModal(); track.scrollLeft = 0; mark(); run();
   }
   const close = () => { if (dlg.classList.contains("out")) return; clearInterval(timer); dlg.classList.add("out"); setTimeout(() => { dlg.close(); dlg.classList.remove("out"); }, 350); };
@@ -545,7 +546,7 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
   dlg.addEventListener("click", e => {
     if (e.target === dlg) return close();
     const b = e.target.closest("[data-padd]"); if (!b) return;
-    const p = byId(b.dataset.padd); cart[keyOf(p)] = (cart[keyOf(p)]||0) + 1; saveAll();
+    const p = byId(b.dataset.padd) || (early || []).find(x => x.id == b.dataset.padd); if (!p) return; cart[keyOf(p)] = (cart[keyOf(p)]||0) + 1; saveAll();
     b.classList.add("done"); b.querySelector("span").textContent = t("promo_added"); updateBadge();
   });
   dlg.addEventListener("cancel", () => clearInterval(timer));
@@ -555,5 +556,6 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
   // Right after load, as soon as products are in (cached ones count)
   if (session.role !== "customer") return;
   const start = Date.now();
-  (function wait(){ if (loading) return setTimeout(wait, 100); setTimeout(open, Math.max(0, 250 - (Date.now() - start))); })();
+  if (loading) api("promo", {}, true).then(r => { early = r.products || []; }, () => {});
+  (function wait(){ if (loading && !early) return setTimeout(wait, 100); setTimeout(open, Math.max(0, 250 - (Date.now() - start))); })();
 })();
