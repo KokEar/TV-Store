@@ -76,6 +76,7 @@ async function refresh(){
     const s = await api("state", {}, true);
     products = s.products; sales = s.sales || []; orders = s.orders || []; users = s.users || [];
     lastState = JSON.stringify(s);
+    try { store("tv_products", products); } catch {}   // lets the next visit paint (and show the promo popup) before the server answers
   } catch {}
   loading = false; show(current);
 }
@@ -449,6 +450,7 @@ document.addEventListener("click", e => {
 $("#lang-btn").addEventListener("click", () => { lang = lang==="en" ? "km" : "en"; localStorage.setItem("tv_lang", lang); applyStatic(); show(current); });
 applyStatic();
 show(isAdminUrl() && session.role === "customer" ? "login" : "shop");
+{ const cached = load("tv_products", null); if (Array.isArray(cached) && cached.length) { products = cached; loading = false; show(current); } }
 refresh();
 
 /* ---------- Discount dialog ---------- */
@@ -507,7 +509,7 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
     requestAnimationFrame(tick); })();
 })();
 
-/* ---------- Promo popup: hot deals, opens 3s after the site loads (customers, once per visit) ---------- */
+/* ---------- Promo popup: hot deals, opens ~1s after the site loads (customers, once per visit) ---------- */
 (() => {
   const dlg = document.getElementById("promo-dlg"); if (!dlg) return;
   const track = $("#promo-track"), dots = $("#promo-dots"), bar = $("#promo-bar"), AUTO = 2500;
@@ -550,8 +552,8 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
   dlg.addEventListener("close", () => { clearInterval(timer); render(); });
   track.addEventListener("scroll", () => { const i = Math.round(track.scrollLeft / track.clientWidth); if (i !== idx && i >= 0 && i < items.length) { idx = i; mark(); } }, {passive:true});
   ["pointerdown","wheel"].forEach(ev => track.addEventListener(ev, () => { clearInterval(timer); bar.style.animation = "none"; }, {passive:true}));
-  // 3 seconds after load, as soon as products are in
+  // ~1 second after load, as soon as products are in (cached ones count)
   if (session.role !== "customer") return;
   const start = Date.now();
-  (function wait(){ if (loading) return setTimeout(wait, 300); setTimeout(open, Math.max(0, 2000 - (Date.now() - start))); })();
+  (function wait(){ if (loading) return setTimeout(wait, 300); setTimeout(open, Math.max(0, 800 - (Date.now() - start))); })();
 })();
