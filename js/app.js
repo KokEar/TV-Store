@@ -157,9 +157,57 @@ function show(v){
   renderTabbar(); render(); dockTabbar();
 }
 
+/* ---------- Hero banner (big slideshow at the top of the shop) ---------- */
+const HERO = [{n:1, img:"/img/hero-1.webp", sz:"32"}, {n:2, img:"/img/hero-2.webp", sz:"90"}, {n:3, img:"/img/hero-2.webp", sz:"55"}];
+let heroKey = "", heroIdx = 0, heroTimer = 0;
+function renderHero(){
+  const el = $("#hero"); if (!el) return;
+  el.hidden = !!(sizeF || kwF || $("#search").value.trim());
+  const key = lang; if (key === heroKey) return; heroKey = key;
+  el.innerHTML = `<div class="h-track">${HERO.map((h, i) => `
+    <article class="h-slide"${i ? ' aria-hidden="true"' : ""}>
+      <div class="h-txt">
+        <div class="h-tag"><b class="${i === 1 ? "red" : ""}">${t("h"+h.n+"_tag")}</b><span>${t("h"+h.n+"_brand")}</span></div>
+        <h2>${t("h"+h.n+"_t")}</h2>
+        <p>${t("h"+h.n+"_d")}</p>
+        <div class="h-price">${t("h"+h.n+"_p")}</div><small>${t("h"+h.n+"_m")}</small>
+        <div class="h-cta"><button type="button" class="h-add" data-hadd="${h.sz}">${t("h_add")}</button><button type="button" class="h-all" data-sz="">${t("h_all")}</button></div>
+      </div>
+      <div class="h-pic"><img src="${h.img}" alt="${esc(t("h"+h.n+"_t"))}"${i ? ' loading="lazy"' : ""}></div>
+    </article>`).join("")}</div>
+    <div class="h-nav"><span class="h-count"><b>01</b></span>
+      <div class="h-dots">${HERO.map((_, i) => `<button type="button" data-hgo="${i}" aria-label="${i + 1}"><i></i></button>`).join("")}</div>
+      <span class="h-total">0${HERO.length}</span>
+      <div class="h-arrows"><button type="button" class="h-arrow" data-hdir="-1" aria-label="${t("h_prev")}"><svg viewBox="0 0 24 24"><path d="M19 12H5m6-6-6 6 6 6"/></svg></button><button type="button" class="h-arrow" data-hdir="1" aria-label="${t("h_next")}"><svg viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></button></div>`;
+  heroGo(heroIdx, false); heroRun();
+}
+function heroMark(){
+  document.querySelectorAll("#hero .h-dots button").forEach((d, k) => d.classList.toggle("on", k === heroIdx));
+  const c = document.querySelector("#hero .h-count b"); if (c) c.textContent = "0" + (heroIdx + 1);
+}
+function heroGo(i, smooth = true){
+  const tr = document.querySelector("#hero .h-track"); if (!tr) return;
+  heroIdx = (i + HERO.length) % HERO.length;
+  tr.scrollTo({left: heroIdx * tr.clientWidth, behavior: smooth ? "smooth" : "auto"});
+  heroMark();
+}
+function heroRun(){ clearInterval(heroTimer); if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  heroTimer = setInterval(() => { const h = $("#hero"); if (!h || h.hidden || current !== "shop" || document.hidden || document.querySelector("dialog[open]")) return; heroGo(heroIdx + 1); }, 5000); }
+document.addEventListener("click", e => {
+  const b = e.target.closest("#hero button"); if (!b) return;
+  if (b.dataset.hgo) { heroGo(+b.dataset.hgo); heroRun(); return; }
+  if (b.dataset.hdir) { heroGo(heroIdx + +b.dataset.hdir); heroRun(); return; }
+  if (b.dataset.hadd) {
+    const p = products.filter(x => x.kind !== "accessory" && String(x.size) === b.dataset.hadd).sort((a, c) => a.price - c.price)[0];
+    if (p && (can("sell") || can("buy"))) { cart[keyOf(p)] = (cart[keyOf(p)] || 0) + 1; saveAll(); updateBadge(); b.textContent = t("promo_added"); setTimeout(() => b.textContent = t("h_add"), 1500); return; }
+    sizeF = b.dataset.hadd; kwF = null; brand = "All"; mode = "tv"; $("#search").value = ""; show("shop"); scrollTo({top:0, behavior:"smooth"});
+  }
+});
+document.addEventListener("scroll", e => { if (!e.target.classList || !e.target.classList.contains("h-track")) return; const tr = e.target, i = Math.round(tr.scrollLeft / tr.clientWidth); if (i !== heroIdx && i >= 0 && i < HERO.length) { heroIdx = i; heroMark(); heroRun(); } }, {capture:true, passive:true});
+
 /* ---------- Renderers ---------- */
 function render(){
-  if (current==="shop") { renderChips(); renderSlider(); renderProducts(); }
+  if (current==="shop") { renderHero(); renderChips(); renderSlider(); renderProducts(); }
   if (current==="cart") renderCart();
   if (current==="sales") renderSales();
   if (current==="products") { renderManageProducts(); setPrev(pf); }
