@@ -103,7 +103,7 @@ function ensure(){
       const claimed = await sql`insert into meta (key, value) values ('seeded','1') on conflict do nothing returning key`;
       if (claimed.length) {
         for (const p of JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "export", "products.json"), "utf8")))
-          await sql`insert into products (id,brand,model,size,price,discount,dtype,description,image) values (${p.id},${p.brand},${p.model},${p.size},${p.price},${p.discount || 0},${p.dtype},${p.description || ""},${p.image || null}) on conflict do nothing`;
+          await sql`insert into products (id,brand,model,size,price,discount,dtype,description,image,kind,variants) values (${p.id},${p.brand},${p.model},${p.size},${p.price},${p.discount || 0},${p.dtype},${p.description || ""},${p.image || null},${p.kind === "accessory" ? "accessory" : "tv"},${JSON.stringify(p.kind === "accessory" ? cleanVariants(p.variants, "accessory") : [])}::jsonb) on conflict do nothing`;
         await sql`select setval(pg_get_serial_sequence('products','id'), (select max(id) from products))`;
       }
       return;

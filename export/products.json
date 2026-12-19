@@ -130,5 +130,87 @@
     "dtype": "$",
     "description": "រូបភាព 4K · Dolby Vision និង Atmos · Google TV · បញ្ជាដោយសំឡេង (4K UHD · Dolby Vision & Atmos · Google TV · Voice control)",
     "image": "/img/tosh-75.webp"
+  },
+  {
+    "id": 30,
+    "brand": "LG",
+    "model": "LG Remote",
+    "size": 0,
+    "price": 15,
+    "discount": 0,
+    "dtype": null,
+    "description": "",
+    "image": "/img/lg-remote.webp",
+    "kind": "accessory",
+    "variants": []
+  },
+  {
+    "id": 31,
+    "brand": "Universal",
+    "model": "Remote",
+    "size": 0,
+    "price": 15,
+    "discount": 0,
+    "dtype": null,
+    "description": "",
+    "image": "/img/remote.webp",
+    "kind": "accessory",
+    "variants": []
+  },
+  {
+    "id": 32,
+    "brand": "STV",
+    "model": "STV Remote",
+    "size": 0,
+    "price": 10,
+    "discount": 0,
+    "dtype": null,
+    "description": "",
+    "image": "/img/stv-remote.webp",
+    "kind": "accessory",
+    "variants": []
+  },
+  {
+    "id": 33,
+    "brand": "Universal",
+    "model": "TV Stand",
+    "size": 0,
+    "price": 110,
+    "discount": 0,
+    "dtype": null,
+    "description": "",
+    "image": "/img/stand.webp",
+    "kind": "accessory",
+    "variants": []
+  },
+  {
+    "id": 34,
+    "brand": "Universal",
+    "model": "Wall Mount",
+    "size": 0,
+    "price": 8,
+    "discount": 0,
+    "dtype": null,
+    "description": "",
+    "image": "/img/wallmount.webp",
+    "kind": "accessory",
+    "variants": [
+      {
+        "size": "32",
+        "price": 8
+      },
+      {
+        "size": "42",
+        "price": 12
+      },
+      {
+        "size": "50-60",
+        "price": 15
+      },
+      {
+        "size": "70-90",
+        "price": 18
+      }
+    ]
   }
 ]
