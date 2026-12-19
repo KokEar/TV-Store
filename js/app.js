@@ -87,7 +87,10 @@ async function refresh(){
     products = s.products; sales = s.sales || []; orders = s.orders || []; users = s.users || []; takeCart(s, ver);
     lastState = JSON.stringify(s);
     try { store("tv_products", products); } catch {}   // lets the next visit paint (and show the promo popup) before the server answers
-  } catch {}
+  } catch {
+    // database unreachable: fall back to the static catalogue shipped with the site so products still show
+    if (!products.length) try { products = (await (await fetch("/export/products.json")).json()).map(p => ({kind:"tv", variants:[], image:"", description:"", discount:0, dtype:null, ...p})); } catch {}
+  }
   loading = false; show(current);
 }
 // Live sync: poll the server so edits made anywhere (e.g. on production) appear here without a reload.
