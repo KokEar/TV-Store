@@ -2,6 +2,7 @@
   "name": "smart-tv-store",
   "private": true,
   "dependencies": {
-    "@neondatabase/serverless": "^1.0.0"
+    "@neondatabase/serverless": "^1.0.0",
+    "@vercel/blob": "^3.0.0"
   }
 }

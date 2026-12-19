@@ -53,7 +53,18 @@ function khmerDesc(p){
 }
 
 /* ---- schema ---- */
-const img = v => { v = String(v ?? ""); if (!v) return ""; if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(v) || v.length > 400000) throw new Error("Invalid or too large image"); return v; };
+// Product images live in Vercel Blob; the database keeps only the public URL.
+const DATA_IMG = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+\/=]+)$/;
+const BLOB_URL = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\//;
+async function img(v){
+  v = String(v ?? ""); if (!v) return "";
+  if (BLOB_URL.test(v) && v.length < 500) return v;                  // already stored
+  const m = DATA_IMG.exec(v); if (!m || v.length > 400000) throw new Error("Invalid or too large image");
+  const { put } = require("@vercel/blob");
+  const ext = m[1] === "jpeg" ? "jpg" : m[1];
+  const r = await put(`products/${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${ext}`, Buffer.from(m[2], "base64"), {access:"public", contentType:"image/" + m[1], addRandomSuffix:false});
+  return r.url;
+}
 let ready;
 function ensure(){
   return ready ||= (async () => {
@@ -176,14 +187,14 @@ const actions = {
   async addProduct(b, user){
     need(user, "manageProducts");
     const kind = b.kind === "accessory" ? "accessory" : "tv", vars = cleanVariants(b.variants, kind);
-    await sql`insert into products (brand, model, size, price, description, image, kind, variants) values (${str(b.brand,60,"brand")}, ${str(b.model,120,"model")}, ${kind === "tv" ? Math.round(num(b.size,1,500)) : 0}, ${vars.length ? vars[0].price : num(b.price,0,1e7)}, ${String(b.description ?? "").trim().slice(0,1000)}, ${img(b.image) || null}, ${kind}, ${JSON.stringify(vars)}::jsonb)`;
+    await sql`insert into products (brand, model, size, price, description, image, kind, variants) values (${str(b.brand,60,"brand")}, ${str(b.model,120,"model")}, ${kind === "tv" ? Math.round(num(b.size,1,500)) : 0}, ${vars.length ? vars[0].price : num(b.price,0,1e7)}, ${String(b.description ?? "").trim().slice(0,1000)}, ${(await img(b.image)) || null}, ${kind}, ${JSON.stringify(vars)}::jsonb)`;
     return {ok:true};
   },
   async updateProduct(b, user){
     need(user, "manageProducts");
     const kind = b.kind === "accessory" ? "accessory" : "tv", vars = cleanVariants(b.variants, kind);
     await sql`update products set kind=${kind}, variants=${JSON.stringify(vars)}::jsonb, brand=${str(b.brand,60,"brand")}, model=${str(b.model,120,"model")}, size=${kind === "tv" ? Math.round(num(b.size,1,500)) : 0}, price=${vars.length ? vars[0].price : num(b.price,0,1e7)}, description=${String(b.description ?? "").trim().slice(0,1000)} where id=${+b.id}`;
-    if (b.image !== undefined) await sql`update products set image=${img(b.image) || null} where id=${+b.id}`;
+    if (b.image !== undefined) await sql`update products set image=${(await img(b.image)) || null} where id=${+b.id}`;
     return {ok:true};
   },
   async setDiscount({id, discount, dtype}, user){
@@ -209,6 +220,19 @@ const actions = {
     need(user, "manageUsers");
     if (name === user.name) fail(400, "You can't delete yourself");
     await sql`delete from users where name = ${String(name)}`; return {ok:true};
+  },
+
+  // one-time: move images that are still stored inside the database (base64) to Blob
+  async migrateImages(_, user){
+    need(user, "manageUsers");
+    let moved = 0;
+    for (const { id } of await sql`select id from products where image like 'data:%'`) {
+      const [p] = await sql`select image from products where id = ${id}`;
+      let url; try { url = await img(p.image); } catch { continue; }
+      await sql`update products set image = ${url} where id = ${id} and image = ${p.image}`; moved++;
+    }
+    const [{left}] = await sql`select count(*)::int as left from products where image like 'data:%'`;
+    return {moved, left};
   },
 
   // one-time import of data that lived in an admin's browser before the shared database existed
