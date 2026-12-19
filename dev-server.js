@@ -17,6 +17,7 @@ http.createServer(async (req, res) => {
   }
   let f = path.join(__dirname, /^\/admin\/?$/.test(url) ? "index.html" : url === "/" ? "index.html" : url);
   if (!f.startsWith(__dirname + path.sep) || /[\\/]\.(env|git|localdb)/.test(f) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.statusCode = 404; return res.end("Not found"); }
+  res.setHeader("cache-control", "no-store");
   res.setHeader("content-type", TYPES[path.extname(f)] || "application/octet-stream");
   fs.createReadStream(f).pipe(res);
 }).listen(+process.argv[2] || 8000, () => console.log("Local dev server (local database): http://localhost:" + (+process.argv[2] || 8000)));
