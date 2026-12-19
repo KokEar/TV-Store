@@ -69,6 +69,7 @@ function ensure(){
     await sql`create table if not exists sales (id serial primary key, date bigint not null, seller text, customer text, items int not null, total numeric not null)`;
     await sql`create table if not exists orders (id bigint primary key, date bigint not null, customer text not null, phone text not null, status text not null default 'pending', lines jsonb not null, total numeric not null)`;
     await sql`alter table orders add column if not exists address text not null default ''`;
+    await sql`create table if not exists carts (name text primary key, cart jsonb not null default '{}'::jsonb)`;
     await sql`create table if not exists meta (key text primary key, value text)`;
     const [{n}] = await sql`select count(*)::int as n from meta where key = 'seeded'`;
     if (!n) {
@@ -130,12 +131,25 @@ const actions = {
   async state(_, user){
     const out = {products: await allProducts()};
     if (!user) return out;
+    const [c] = await sql`select cart from carts where name = ${user.name}`;
+    out.cart = c ? c.cart : {};
     const perms = PERMS[user.role];
     if (perms.includes("viewSales")) out.sales = await sql`select date::float8 as date, seller, customer, items, total::float8 as total from sales order by id`;
     else if (perms.includes("viewOwnSales")) out.sales = await sql`select date::float8 as date, seller, customer, items, total::float8 as total from sales where seller = ${user.name} order by id`;
     if (perms.includes("viewOrders")) out.orders = await sql`select id::float8 as id, date::float8 as date, customer, phone, address, status, lines, total::float8 as total from orders where status = 'pending' order by id`;
     if (perms.includes("manageUsers")) out.users = await sql`select name, role from users order by name`;
     return out;
+  },
+  // staff cart, kept per user so it follows them across devices: { "id" or "id@size": qty }
+  async saveCart({cart}, user){
+    if (!user) fail(401, "Please log in");
+    const clean = {};
+    for (const [k, q] of Object.entries(cart && typeof cart === "object" ? cart : {}).slice(0, 100)) {
+      if (!/^\d{1,9}(@[\d\-]{1,8})?$/.test(k)) continue;
+      const n = Math.floor(+q); if (n >= 1) clean[k] = Math.min(n, 1000);
+    }
+    await sql`insert into carts (name, cart) values (${user.name}, ${JSON.stringify(clean)}::jsonb) on conflict (name) do update set cart = excluded.cart`;
+    return {ok:true};
   },
   async addOrder({name, phone, address, lines}){
     const ls = await priceLines(lines), id = Date.now();

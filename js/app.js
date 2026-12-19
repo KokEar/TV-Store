@@ -23,7 +23,17 @@ const can = p => !!session && (PERMS[session.role] || []).includes(p);
 let users = [], products = [], sales = [], orders = [], loading = true;
 let cart = load("tv_cart", {});
 let mode = "all", brand = "All", sizeF = null, kwF = null, editId = null, current = "shop";
-const saveAll = () => store("tv_cart", cart);       // only the cart lives in the browser; everything else is in the shared database
+// The cart is kept in this browser; for logged-in staff it is also saved to the shared database so it follows them to every device.
+let cartVer = 0, cartPush = null, cartInflight = 0;
+const saveAll = () => {
+  store("tv_cart", cart); cartVer++;
+  if (!session.token) return;
+  clearTimeout(cartPush);
+  cartPush = setTimeout(() => { cartPush = null; cartInflight++; api("saveCart", {cart}, true).catch(() => {}).finally(() => cartInflight--); }, 250);
+};
+const cartBusy = () => cartInflight > 0 || cartPush !== null;
+// take the cart from the server, unless this device changed it meanwhile
+const takeCart = (s, ver) => { if (s.cart && ver === cartVer && !cartBusy()) { cart = s.cart; try { store("tv_cart", cart); } catch {} } };
 
 /* ---------- Message / confirm dialog ---------- */
 const MSG_ICONS = {
@@ -73,8 +83,8 @@ async function api(action, body = {}, quiet = false){
 }
 async function refresh(){
   try {
-    const s = await api("state", {}, true);
-    products = s.products; sales = s.sales || []; orders = s.orders || []; users = s.users || [];
+    const ver = cartVer, s = await api("state", {}, true);
+    products = s.products; sales = s.sales || []; orders = s.orders || []; users = s.users || []; takeCart(s, ver);
     lastState = JSON.stringify(s);
     try { store("tv_products", products); } catch {}   // lets the next visit paint (and show the promo popup) before the server answers
   } catch {}
@@ -85,9 +95,9 @@ let lastState = "";
 setInterval(async () => {
   if (document.hidden || loading || document.querySelector("dialog[open]")) return;
   try {
-    const s = await api("state", {}, true), j = JSON.stringify(s);
+    const ver = cartVer, s = await api("state", {}, true), j = JSON.stringify(s);
     if (j === lastState) return;
-    lastState = j; products = s.products; sales = s.sales || []; orders = s.orders || []; users = s.users || [];
+    lastState = j; products = s.products; sales = s.sales || []; orders = s.orders || []; users = s.users || []; takeCart(s, ver);
     show(current);
   } catch {}
 }, 5000);
