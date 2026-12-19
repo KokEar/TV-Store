@@ -627,3 +627,11 @@ dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
   if (loading) Promise.resolve(window.__promo || api("promo", {}, true).catch(() => null)).then(r => { if (r && Array.isArray(r.products)) early = r.products; });
   (function wait(){ if (loading && !early) return setTimeout(wait, 100); setTimeout(open, Math.max(0, 100 - (Date.now() - start))); })();
 })();
+
+// mobile keyboard open: the fixed tab bar floats above the keyboard and covers the Buy now button — hide it while typing
+(function(){
+  const tb = document.getElementById("tabbar"); if (!tb) return;
+  const typing = el => el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+  document.addEventListener("focusin", e => { if (typing(e.target)) tb.style.display = "none"; });
+  document.addEventListener("focusout", () => setTimeout(() => { if (!typing(document.activeElement)) tb.style.display = ""; }, 100));
+})();
