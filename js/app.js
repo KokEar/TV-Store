@@ -259,7 +259,10 @@ function tgLink(p){
     : `https://t.me/share/url?url=${encodeURIComponent(location.href)}&text=${encodeURIComponent(msg)}`;
 }
 // t.me is blocked on some networks: try the Telegram app link (tg://) first, fall back to the web link if the app doesn't open
+// Facebook/Messenger/Instagram/Line/TikTok in-app browsers block tg:// and trap same-tab navigation
+const IN_APP = /FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\/|TikTok|musical_ly/i.test(navigator.userAgent);
 function openTelegram(webUrl){
+  if (IN_APP) { window.open(webUrl, "_blank", "noopener"); return; }
   const u = new URL(webUrl), m = u.pathname === "/share/url" ? null : u.pathname.slice(1), text = encodeURIComponent(u.searchParams.get("text")||"");
   const app = m ? `tg://resolve?domain=${encodeURIComponent(m)}&text=${text}` : `tg://msg_url?url=${encodeURIComponent(u.searchParams.get("url")||"")}&text=${text}`;
   let left = false; const onHide = () => { left = true; };
@@ -269,7 +272,7 @@ function openTelegram(webUrl){
 }
 document.addEventListener("click", e => {
   const a = e.target.closest && e.target.closest("a.tg"); if (!a) return;
-  if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) return; // desktop: let the normal t.me link open in a new tab
+  if (IN_APP || !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) return; // in-app browsers + desktop: let the normal t.me link open in a new tab
   e.preventDefault(); openTelegram(a.href);
 });
 function tgUrl(msg){
@@ -425,7 +428,8 @@ $("#checkout").addEventListener("click", async () => {
       const msg = km.order_msg.replace("{items}", items).replace("{total}", money(subtotal())).replace("{name}", name).replace("{phone}", phone).replace("{address}", address);
       await api("addOrder", {name, phone, address, lines});
       cart = {}; $("#customer").value = ""; $("#phone").value = ""; $("#address").value = "";
-      saveAll(); await refresh(); /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? openTelegram(tgUrl(msg)) : (location.href = tgUrl(msg)); return;
+      saveAll(); await refresh(); if (IN_APP) { try { await navigator.clipboard.writeText(msg); } catch(e){} notify("Telegram", "Order copied. Open Telegram and send it to @"+TELEGRAM_USER, "ok"); return; }
+      /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? openTelegram(tgUrl(msg)) : (location.href = tgUrl(msg)); return;
     }
     await api("addSale", {lines, discount:$("#discount").value, customer:$("#customer").value.trim()});
     cart = {}; $("#discount").value = 0; $("#customer").value = "";
