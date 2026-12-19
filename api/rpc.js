@@ -72,7 +72,8 @@ const DATA_IMG = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+\/=]+)$/;
 const BLOB_URL = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\//;
 async function img(v){
   v = String(v ?? ""); if (!v) return "";
-  if (LOCAL && (DATA_IMG.test(v) || v.startsWith("/img/") || /^https?:\/\//.test(v))) return v;   // local: keep the image as-is, no Blob upload
+  if (/^\/img\/[\w.-]+$/.test(v)) return v;                          // static catalogue image shipped with the site
+  if (LOCAL && (DATA_IMG.test(v) || /^https?:\/\//.test(v))) return v;   // local: keep the image as-is, no Blob upload
   if (BLOB_URL.test(v) && v.length < 500) return v;                  // already stored
   const m = DATA_IMG.exec(v); if (!m || v.length > 400000) throw new Error("Invalid or too large image");
   const { put } = require("@vercel/blob");
@@ -268,7 +269,7 @@ const actions = {
     if (force) { await sql`delete from sales`; await sql`delete from orders`; }
     if (Array.isArray(products) && products.length) {
       await sql`delete from products`;
-      for (const p of products) await sql`insert into products (id,brand,model,size,price,discount,dtype) values (${+p.id},${String(p.brand)},${String(p.model)},${Math.round(+p.size)},${+p.price},${+p.discount||0},${p.dtype==="$"?"$":(p.discount?"%":null)})`;
+      for (const p of products) await sql`insert into products (id,brand,model,size,price,discount,dtype,description,image,kind,variants) values (${+p.id},${String(p.brand)},${String(p.model)},${Math.round(+p.size)},${+p.price},${+p.discount||0},${p.dtype==="$"?"$":(p.discount?"%":null)},${String(p.description||"").slice(0,1000)},${(await img(p.image)) || null},${p.kind==="accessory"?"accessory":"tv"},${JSON.stringify(p.kind==="accessory" ? cleanVariants(p.variants, "accessory") : [])}::jsonb)`;
       await sql`select setval(pg_get_serial_sequence('products','id'), (select max(id) from products))`;
     }
     for (const s of Array.isArray(sales) ? sales : []) await sql`insert into sales (date, seller, customer, items, total) values (${+s.date}, ${String(s.seller||"")}, ${String(s.customer||"")}, ${Math.round(+s.items)||0}, ${+s.total||0})`;
