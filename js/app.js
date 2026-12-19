@@ -275,6 +275,19 @@ document.addEventListener("click", e => {
   if (IN_APP || !/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) return; // in-app browsers + desktop: let the normal t.me link open in a new tab
   e.preventDefault(); openTelegram(a.href);
 });
+// In-app browsers block auto-opening Telegram after an async call (no user gesture): show a real link the customer taps
+function showTgSheet(msg){
+  const d = document.createElement("div");
+  d.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px";
+  const esc = x => String(x).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+  d.innerHTML = `<div style="background:#fff;border-radius:20px;padding:24px;max-width:340px;width:100%;text-align:center;font-family:inherit">
+    <h3 style="margin:0 0 8px">${esc(t("chat_tg"))}</h3>
+    <p style="margin:0 0 16px;color:#555">Order saved ✓ Tap below to send it to @${esc(TELEGRAM_USER)}</p>
+    <a href="${esc(tgUrl(msg))}" target="_blank" rel="noopener" style="display:block;padding:14px;border-radius:12px;background:#229ED9;color:#fff;font-weight:600;text-decoration:none;margin-bottom:10px">Open Telegram</a>
+    <button type="button" style="width:100%;padding:12px;border:0;border-radius:12px;background:#eee">Close</button></div>`;
+  d.querySelector("button").onclick = () => d.remove();
+  document.body.appendChild(d);
+}
 function tgUrl(msg){
   return (typeof TELEGRAM_USER === "string" && TELEGRAM_USER)
     ? `https://t.me/${encodeURIComponent(TELEGRAM_USER)}?text=${encodeURIComponent(msg)}`
@@ -428,7 +441,7 @@ $("#checkout").addEventListener("click", async () => {
       const msg = km.order_msg.replace("{items}", items).replace("{total}", money(subtotal())).replace("{name}", name).replace("{phone}", phone).replace("{address}", address);
       await api("addOrder", {name, phone, address, lines});
       cart = {}; $("#customer").value = ""; $("#phone").value = ""; $("#address").value = "";
-      saveAll(); await refresh(); if (IN_APP) { try { await navigator.clipboard.writeText(msg); } catch(e){} notify("Telegram", "Order copied. Open Telegram and send it to @"+TELEGRAM_USER, "ok"); return; }
+      saveAll(); await refresh(); if (IN_APP) { try { await navigator.clipboard.writeText(msg); } catch(e){} showTgSheet(msg); return; }
       /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? openTelegram(tgUrl(msg)) : (location.href = tgUrl(msg)); return;
     }
     await api("addSale", {lines, discount:$("#discount").value, customer:$("#customer").value.trim()});
