@@ -261,8 +261,10 @@ function tgLink(p){
 // t.me is blocked on some networks: try the Telegram app link (tg://) first, fall back to the web link if the app doesn't open
 // Facebook/Messenger/Instagram/Line/TikTok in-app browsers block tg:// and trap same-tab navigation
 const IN_APP = /FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\/|TikTok|musical_ly/i.test(navigator.userAgent);
+// coming back (Back button / bfcache) from Telegram: reload so the page never stays blank
+window.addEventListener("pageshow", e => { if (e.persisted) location.reload(); });
 function openTelegram(webUrl){
-  if (IN_APP) { window.open(webUrl, "_blank", "noopener"); return; }
+  if (IN_APP) { location.href = webUrl; return; }
   const u = new URL(webUrl), m = u.pathname === "/share/url" ? null : u.pathname.slice(1), text = encodeURIComponent(u.searchParams.get("text")||"");
   const app = m ? `tg://resolve?domain=${encodeURIComponent(m)}&text=${text}` : `tg://msg_url?url=${encodeURIComponent(u.searchParams.get("url")||"")}&text=${text}`;
   let left = false; const onHide = () => { left = true; };
@@ -426,10 +428,9 @@ $("#checkout").addEventListener("click", async () => {
       if (!name || !phone || !address) return notify(t("details"),t("details_text"),"warn");
       const km = I18N.km, items = cartIds().map(k => { const {p, v} = lineOf(k); return `• ${cart[k]} × ${p.brand} ${p.model}${v ? ` (${v.size}-inch)` : ""} — ${money(unit(p, v) * cart[k])}`; }).join("\n");
       const msg = km.order_msg.replace("{items}", items).replace("{total}", money(subtotal())).replace("{name}", name).replace("{phone}", phone).replace("{address}", address);
-      let w = null; if (IN_APP) { try { w = window.open(tgUrl(msg), "_blank"); } catch(e){} }  // open inside the tap gesture; in-app browsers block it after an await
-      try { await api("addOrder", {name, phone, address, lines}); } catch(e) { if (w) try { w.close(); } catch(_){} throw e; }
+      await api("addOrder", {name, phone, address, lines});
       cart = {}; $("#customer").value = ""; $("#phone").value = ""; $("#address").value = "";
-      saveAll(); await refresh(); if (IN_APP) { try { await navigator.clipboard.writeText(msg); } catch(e){} if (!w) location.href = tgUrl(msg); return; }
+      saveAll(); await refresh(); if (IN_APP) { try { await navigator.clipboard.writeText(msg); } catch(e){} location.href = tgUrl(msg); return; }  // same-tab: a window.open'd blank tab hangs on "Loading..." in in-app browsers
       /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? openTelegram(tgUrl(msg)) : (location.href = tgUrl(msg)); return;
     }
     await api("addSale", {lines, discount:$("#discount").value, customer:$("#customer").value.trim()});
