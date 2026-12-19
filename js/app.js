@@ -265,10 +265,11 @@ function openTelegram(webUrl){
   let left = false; const onHide = () => { left = true; };
   document.addEventListener("visibilitychange", onHide, {once:true}); window.addEventListener("blur", onHide, {once:true});
   location.href = app;
-  setTimeout(() => { if (!left) window.open(webUrl, "_blank", "noopener"); }, 1500);
+  setTimeout(() => { if (!left) location.href = webUrl; }, 1500); // same-tab: window.open here would be popup-blocked (no user gesture)
 }
 document.addEventListener("click", e => {
   const a = e.target.closest && e.target.closest("a.tg"); if (!a) return;
+  if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) return; // desktop: let the normal t.me link open in a new tab
   e.preventDefault(); openTelegram(a.href);
 });
 function tgUrl(msg){
@@ -424,7 +425,7 @@ $("#checkout").addEventListener("click", async () => {
       const msg = km.order_msg.replace("{items}", items).replace("{total}", money(subtotal())).replace("{name}", name).replace("{phone}", phone).replace("{address}", address);
       await api("addOrder", {name, phone, address, lines});
       cart = {}; $("#customer").value = ""; $("#phone").value = ""; $("#address").value = "";
-      saveAll(); await refresh(); openTelegram(tgUrl(msg)); return;
+      saveAll(); await refresh(); /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? openTelegram(tgUrl(msg)) : (location.href = tgUrl(msg)); return;
     }
     await api("addSale", {lines, discount:$("#discount").value, customer:$("#customer").value.trim()});
     cart = {}; $("#discount").value = 0; $("#customer").value = "";
