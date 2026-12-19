@@ -1,6 +1,6 @@
 // Shop's Telegram username (without @). Customers who tap the Telegram button chat with this account.
 // Leave empty to open Telegram's share picker instead.
-const TELEGRAM_USER = "Kok_Ear";
+const TELEGRAM_USER = "STVCambodia";
 
 const PRODUCTS = [
   {id:1,brand:"Samsung",model:"Crystal 43\" 4K",size:43,price:349},
