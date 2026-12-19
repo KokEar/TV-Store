@@ -92,6 +92,10 @@ function ensure(){
     // one-time backfill: products that have never had a description (NULL) get a Khmer one; later edits/blank values are left alone
     for (const p of await sql`select id, brand, model, size from products where description is null`)
       await sql`update products set description = ${khmerDesc(p)} where id = ${p.id} and description is null`;
+    // one-time backfill: accessories that have no picture yet get the matching catalogue image shipped in /img
+    for (const [re, file] of [[/stv.*remote/i, "stv-remote"], [/lg.*remote/i, "lg-remote"], [/remote/i, "remote"], [/stand/i, "stand"], [/wall\s*mount/i, "wallmount"]])
+      for (const p of await sql`select id, model from products where kind = 'accessory' and (image is null or image = '')`)
+        if (re.test(p.model)) await sql`update products set image = ${"/img/" + file + ".webp"} where id = ${p.id} and (image is null or image = '')`;
     await sql`create table if not exists users (name text primary key, pass_hash text not null, role text not null)`;
     await sql`create table if not exists sales (id serial primary key, date bigint not null, seller text, customer text, items int not null, total numeric not null)`;
     await sql`create table if not exists orders (id bigint primary key, date bigint not null, customer text not null, phone text not null, status text not null default 'pending', lines jsonb not null, total numeric not null)`;
