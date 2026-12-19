@@ -7,7 +7,8 @@
     "price": 125,
     "discount": 0,
     "dtype": null,
-    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB (Android TV · WiFi · HDMI/USB)"
+    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB (Android TV · WiFi · HDMI/USB)",
+    "image": "/img/tv-32.webp"
   },
   {
     "id": 11,
@@ -17,7 +18,8 @@
     "price": 180,
     "discount": 0,
     "dtype": null,
-    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB (Android TV · WiFi · HDMI/USB)"
+    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB (Android TV · WiFi · HDMI/USB)",
+    "image": "/img/tv-43.webp"
   },
   {
     "id": 12,
@@ -27,7 +29,8 @@
     "price": 220,
     "discount": 0,
     "dtype": null,
-    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB (Android TV · WiFi · HDMI/USB)"
+    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB (Android TV · WiFi · HDMI/USB)",
+    "image": "/img/tv-46.webp"
   },
   {
     "id": 13,
@@ -37,17 +40,8 @@
     "price": 285,
     "discount": 0,
     "dtype": null,
-    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB (Android TV · WiFi · HDMI/USB)"
-  },
-  {
-    "id": 14,
-    "brand": "Toshiba",
-    "model": "Toshiba 55\" 4K UHD Google TV C350LP",
-    "size": 55,
-    "price": 400,
-    "discount": 0,
-    "dtype": null,
-    "description": "រូបភាព 4K · Dolby Vision និង Atmos · Google TV · បញ្ជាដោយសំឡេង (4K UHD · Dolby Vision & Atmos · Google TV · Voice control)"
+    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB (Android TV · WiFi · HDMI/USB)",
+    "image": "/img/tv-55.webp"
   },
   {
     "id": 15,
@@ -57,27 +51,8 @@
     "price": 320,
     "discount": 0,
     "dtype": null,
-    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB · ប៊្លូធូស (Android TV · WiFi · HDMI/USB · Bluetooth)"
-  },
-  {
-    "id": 16,
-    "brand": "Samsung",
-    "model": "Samsung 65\" Crystal UHD U8000F",
-    "size": 65,
-    "price": 590,
-    "discount": 0,
-    "dtype": null,
-    "description": "រូបភាពច្បាស់ 4K · ទូរទស្សន៍ឆ្លាតវៃ (Crystal UHD 4K · Smart TV)"
-  },
-  {
-    "id": 17,
-    "brand": "Samsung",
-    "model": "Samsung 65\" QLED 4K Q7F",
-    "size": 65,
-    "price": 670,
-    "discount": 0,
-    "dtype": null,
-    "description": "អេក្រង់ QLED · រូបភាពច្បាស់ 4K · ទូរទស្សន៍ឆ្លាតវៃ (QLED · 4K UHD · Smart TV)"
+    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB · ប៊្លូធូស (Android TV · WiFi · HDMI/USB · Bluetooth)",
+    "image": "/img/tv-60.webp"
   },
   {
     "id": 18,
@@ -87,17 +62,8 @@
     "price": 450,
     "discount": 0,
     "dtype": null,
-    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB · ប៊្លូធូស (Android TV · WiFi · HDMI/USB · Bluetooth)"
-  },
-  {
-    "id": 19,
-    "brand": "Toshiba",
-    "model": "Toshiba 75\" 4K UHD Google TV C350LP",
-    "size": 75,
-    "price": 1020,
-    "discount": 200,
-    "dtype": "$",
-    "description": "រូបភាព 4K · Dolby Vision និង Atmos · Google TV · បញ្ជាដោយសំឡេង (4K UHD · Dolby Vision & Atmos · Google TV · Voice control)"
+    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB · ប៊្លូធូស (Android TV · WiFi · HDMI/USB · Bluetooth)",
+    "image": "/img/tv-75.webp"
   },
   {
     "id": 20,
@@ -107,7 +73,8 @@
     "price": 525,
     "discount": 0,
     "dtype": null,
-    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB · ប៊្លូធូស (Android TV · WiFi · HDMI/USB · Bluetooth)"
+    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB · ប៊្លូធូស (Android TV · WiFi · HDMI/USB · Bluetooth)",
+    "image": "/img/tv-80.webp"
   },
   {
     "id": 21,
@@ -117,6 +84,51 @@
     "price": 669,
     "discount": 0,
     "dtype": null,
-    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB · ប៊្លូធូស (Android TV · WiFi · HDMI/USB · Bluetooth)"
+    "description": "ប្រព័ន្ធ Android · វ៉ាយហ្វាយ · រន្ធ HDMI/USB · ប៊្លូធូស (Android TV · WiFi · HDMI/USB · Bluetooth)",
+    "image": "/img/tv-90.webp"
+  },
+  {
+    "id": 16,
+    "brand": "Samsung",
+    "model": "Samsung 65\" Crystal UHD U8000F",
+    "size": 65,
+    "price": 590,
+    "discount": 0,
+    "dtype": null,
+    "description": "រូបភាពច្បាស់ 4K · ទូរទស្សន៍ឆ្លាតវៃ (Crystal UHD 4K · Smart TV)",
+    "image": "/img/sam-65u8000.webp"
+  },
+  {
+    "id": 17,
+    "brand": "Samsung",
+    "model": "Samsung 65\" QLED 4K Q7F",
+    "size": 65,
+    "price": 670,
+    "discount": 0,
+    "dtype": null,
+    "description": "អេក្រង់ QLED · រូបភាពច្បាស់ 4K · ទូរទស្សន៍ឆ្លាតវៃ (QLED · 4K UHD · Smart TV)",
+    "image": "/img/sam-65q7f.webp"
+  },
+  {
+    "id": 14,
+    "brand": "Toshiba",
+    "model": "Toshiba 55\" 4K UHD Google TV C350LP",
+    "size": 55,
+    "price": 400,
+    "discount": 0,
+    "dtype": null,
+    "description": "រូបភាព 4K · Dolby Vision និង Atmos · Google TV · បញ្ជាដោយសំឡេង (4K UHD · Dolby Vision & Atmos · Google TV · Voice control)",
+    "image": "/img/tosh-55.webp"
+  },
+  {
+    "id": 19,
+    "brand": "Toshiba",
+    "model": "Toshiba 75\" 4K UHD Google TV C350LP",
+    "size": 75,
+    "price": 1020,
+    "discount": 200,
+    "dtype": "$",
+    "description": "រូបភាព 4K · Dolby Vision និង Atmos · Google TV · បញ្ជាដោយសំឡេង (4K UHD · Dolby Vision & Atmos · Google TV · Voice control)",
+    "image": "/img/tosh-75.webp"
   }
 ]
