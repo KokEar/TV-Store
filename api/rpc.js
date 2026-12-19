@@ -3,8 +3,22 @@
 const { neon } = require("@neondatabase/serverless");
 const crypto = require("crypto");
 
-const DB_URL = process.env.DATABASE_URL || process.env.POSTGRES_URL;
-const sql = DB_URL ? neon(DB_URL) : null;
+// LOCAL_DB=1 (set by dev-server.js): use an embedded Postgres in ./.localdb instead of Neon, so nothing touches the live database.
+const LOCAL = !!process.env.LOCAL_DB;
+const DB_URL = LOCAL ? "local" : (process.env.DATABASE_URL || process.env.POSTGRES_URL);
+function localSql(){
+  let db;
+  const open = () => db ||= (async () => {
+    const { PGlite } = require(["@electric-sql", "pglite"].join("/"));   // dev-only dependency; keep it out of the Vercel bundle
+    const d = new PGlite(require("path").join(__dirname, "..", ".localdb"), { parsers: { 20: Number } });   // int8 -> number, like the Neon driver
+    await d.waitReady; return d;
+  })();
+  return async (strings, ...vals) => {
+    let q = strings[0]; vals.forEach((_, i) => q += "$" + (i + 1) + strings[i + 1]);
+    return (await (await open()).query(q, vals)).rows;
+  };
+}
+const sql = LOCAL ? localSql() : DB_URL ? neon(DB_URL) : null;
 const SECRET = crypto.createHash("sha256").update("tv-store-token|" + (process.env.AUTH_SECRET || DB_URL || "")).digest();
 const TOKEN_TTL = 7 * 24 * 3600 * 1000;
 
@@ -58,6 +72,7 @@ const DATA_IMG = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+\/=]+)$/;
 const BLOB_URL = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\//;
 async function img(v){
   v = String(v ?? ""); if (!v) return "";
+  if (LOCAL && (DATA_IMG.test(v) || v.startsWith("/img/") || /^https?:\/\//.test(v))) return v;   // local: keep the image as-is, no Blob upload
   if (BLOB_URL.test(v) && v.length < 500) return v;                  // already stored
   const m = DATA_IMG.exec(v); if (!m || v.length > 400000) throw new Error("Invalid or too large image");
   const { put } = require("@vercel/blob");
@@ -82,6 +97,16 @@ function ensure(){
     await sql`alter table orders add column if not exists address text not null default ''`;
     await sql`create table if not exists carts (name text primary key, cart jsonb not null default '{}'::jsonb)`;
     await sql`create table if not exists meta (key text primary key, value text)`;
+    if (LOCAL) {   // local database: a single admin account + the shipped catalogue
+      await sql`insert into users (name, pass_hash, role) values ('admin', ${hashPass("admin123")}, 'admin') on conflict do nothing`;
+      const claimed = await sql`insert into meta (key, value) values ('seeded','1') on conflict do nothing returning key`;
+      if (claimed.length) {
+        for (const p of JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "export", "products.json"), "utf8")))
+          await sql`insert into products (id,brand,model,size,price,discount,dtype,description,image) values (${p.id},${p.brand},${p.model},${p.size},${p.price},${p.discount || 0},${p.dtype},${p.description || ""},${p.image || null}) on conflict do nothing`;
+        await sql`select setval(pg_get_serial_sequence('products','id'), (select max(id) from products))`;
+      }
+      return;
+    }
     const [{n}] = await sql`select count(*)::int as n from meta where key = 'seeded'`;
     if (!n) {
       const claimed = await sql`insert into meta (key, value) values ('seeded','1') on conflict do nothing returning key`;
@@ -264,7 +289,7 @@ module.exports = async (req, res) => {
   res.setHeader("access-control-allow-methods", "POST, OPTIONS");
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") return res.status(405).json({error:"POST only"});
-  if (/^(localhost|127\.0\.0\.1|\[::1\]|192\.168\.)/.test(String(req.headers.host || "")) && !process.env.LOCAL_DB) {
+  if (/^(localhost|127\.0\.0\.1|\[::1\]|192\.168\.)/.test(String(req.headers.host || "")) && !LOCAL) {
     try {
       const body = typeof req.body === "string" ? req.body : JSON.stringify(req.body || {});
       const r = await fetch(PROD_API, {method:"POST", headers:{"content-type":"application/json"}, body});

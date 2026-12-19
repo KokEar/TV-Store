@@ -66,8 +66,8 @@ const notify  = (title, text, type="info") => ask({title, text, type});
 const confirmBox = (title, text, opts={}) => ask({title, text, type:"warn", ok:t("confirm"), cancel:t("cancel"), ...opts});
 
 /* ---------- Server (Neon Postgres via /api/rpc) ---------- */
-// On localhost (static server, `vercel dev`, file preview...) talk straight to the production API so both share the same data.
-const API_URL = /^(localhost|127\.0\.0\.1|\[::1\]|192\.168\.)/.test(location.hostname) ? "https://smart-tv-store.vercel.app/api/rpc" : "/api/rpc";
+// On localhost, `npm run dev` serves /api/rpc from a local embedded database (.localdb), fully separate from the live site.
+const API_URL = "/api/rpc";
 async function api(action, body = {}, quiet = false){
   let r, j = {};
   try {
